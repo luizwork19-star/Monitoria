@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7c80e"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png">
+<title>Monitoria</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+/* Layout: cabeçalho branco com filete amarelo, quadros em grade com linhas compactas expansíveis, barra inferior flutuante (island), tela de entrada por usuário e destino. Visual único: branco e amarelo. */
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --panel: #fffdf0;
+  --fg: #26210f;
+  --muted: #6b6444;
+  --line: #ece4bd;
+  --accent: #f7c80e;
+  --accent-strong: #e0b000;
+  --accent-fg: #2a2200;
+  --accent-soft: #fff4b8;
+  --ok-bg: #dcf3e3;
+  --ok-fg: #0c5429;
+  --ok-solid: #1d9a52;
+  --warn-bg: #ffe0b8;
+  --warn-fg: #7a3a00;
+  --warn-solid: #ec7a14;
+  --crit-bg: #fcd6d6;
+  --crit-fg: #8f1818;
+  --crit-solid: #d63434;
+  --idle-bg: #f1eedd;
+  --idle-fg: #4a452c;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45; }
+.wrap {
+  max-width: 1240px; margin: 0 auto;
+  padding-block: 0 120px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 20; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; background: var(--bg); padding-block: 14px 12px; border-bottom: 4px solid var(--accent); }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.brandrow { display: flex; align-items: center; gap: 12px; }
+.logo { width: 46px; height: 46px; display: block; }
+.brand h1 { font-size: 1.4rem; letter-spacing: -0.01em; }
+.brand p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.brand p::first-letter { text-transform: uppercase; }
+.clock { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--accent); color: var(--accent-fg); padding: 2px 12px; border-radius: 8px; }
+.sess { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.chipbtn { border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 5px 12px; border-radius: 999px; font-size: 0.84rem; font-weight: 600; }
+.chipbtn:hover { border-color: var(--accent-strong); background: var(--accent-soft); }
+.counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+.chip b { font-family: var(--font-display); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.chip.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.chip.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.chip.crit { background: var(--crit-bg); color: var(--crit-fg); }
+.chip.idle { background: var(--idle-bg); color: var(--idle-fg); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+/* barra inferior flutuante */
+.island {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 40;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 2px; padding: 6px;
+  background: rgba(255, 255, 255, 0.94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid var(--line); border-radius: 30px; box-shadow: 0 10px 30px rgba(38, 33, 15, 0.2);
+  max-width: calc(100vw - 12px);
+}
+.itab { display: grid; justify-items: center; gap: 2px; padding: 7px 10px; min-width: 62px; border: 0; background: transparent; border-radius: 24px; color: var(--muted); font-size: 0.64rem; font-weight: 600; letter-spacing: 0.01em; }
+.itab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.itab[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+.itab:not([aria-selected="true"]):hover { background: var(--accent-soft); }
+@media (max-width: 460px) { .itab { min-width: 0; padding: 7px 4px; flex: 1 1 0; font-size: 0.58rem; } .island { left: 6px; right: 6px; transform: none; max-width: none; } }
+
+.banner { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--crit-bg); color: var(--crit-fg); font-weight: 500; }
+.banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.banner.rest { background: var(--accent-soft); color: var(--fg); }
+.banner[hidden] { display: none; }
+main { padding-top: 18px; }
+.panel[hidden] { display: none; }
+.sech { font-size: 1.05rem; margin: 6px 0 10px; }
+.lead { color: var(--muted); font-size: 0.88rem; margin: -4px 0 12px; }
+
+/* quadros e linhas compactas */
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; margin-bottom: 22px; }
+.station { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.station-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.station-head h2 { font-size: 1.05rem; }
+.station-head small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.station-count { font-family: var(--font-display); font-weight: 700; background: var(--accent); color: var(--accent-fg); min-width: 28px; text-align: center; border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.stack { display: grid; gap: 6px; }
+.empty-slot { color: var(--muted); font-size: 0.88rem; padding: 12px 4px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface); }
+select.addsel { width: 100%; margin-top: 8px; padding: 9px 10px; border-radius: 8px; border: 2px solid var(--accent); background: var(--surface); color: var(--fg); font-weight: 600; }
+select.addsel.extra { border-style: dashed; }
+.nowline { font-size: 0.8rem; color: var(--muted); }
+
+.mcard { border-radius: 10px; padding: 7px 8px 7px 10px; display: grid; gap: 6px; min-width: 0; }
+.mcard.s-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.mcard.s-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.mcard.s-crit { background: var(--crit-bg); color: var(--crit-fg); animation: pulse 1.6s ease-in-out infinite; }
+.mcard.s-idle { background: var(--idle-bg); color: var(--idle-fg); }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 3px var(--crit-solid); } }
+@media (prefers-reduced-motion: reduce) { .mcard.s-crit { animation: none; box-shadow: 0 0 0 2px var(--crit-solid); } }
+.mrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mname { font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; overflow-wrap: anywhere; }
+.mrow .mname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { display: inline-block; font-family: var(--font-body); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 0 6px; border-radius: 999px; background: var(--surface); color: var(--fg); border: 1px solid currentColor; margin-left: 6px; vertical-align: middle; }
+.pill { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: currentColor; white-space: nowrap; }
+.pill span { color: #fff; }
+.timer { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.chev { flex: none; width: 30px; height: 30px; border: 0; background: rgba(255, 255, 255, 0.6); border-radius: 8px; display: grid; place-items: center; color: inherit; }
+.chev:hover { background: rgba(255, 255, 255, 0.95); }
+.chev svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.chev[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mdetail { display: grid; gap: 8px; padding-top: 2px; }
+.mdetail[hidden] { display: none; }
+.mmeta { font-size: 0.8rem; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.mact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; }
+.btn:hover { border-color: var(--accent-strong); background: var(--accent-soft); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent-strong); }
+.btn.primary:hover { background: var(--accent-strong); }
+.btn.danger { color: var(--crit-fg); }
+.btn.danger.armed, .btn.solid-danger { background: var(--crit-solid); color: #fff; border-color: var(--crit-solid); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* controle de refeição e banho */
+.sumrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sum { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; text-align: left; }
+.sum[aria-pressed="true"] { border-color: var(--accent-strong); background: var(--accent-soft); }
+.sum b { display: block; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sum span { display: block; font-size: 0.85rem; font-weight: 600; }
+.sum small { color: var(--muted); font-size: 0.78rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.filters .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent-strong); }
+.filters .spacer { flex: 1; }
+.rows { display: grid; gap: 10px; }
+.row { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.row-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
+.togs { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
+.tog { border: 1px solid var(--line); background: var(--surface); padding: 8px 10px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; text-align: left; min-width: 0; }
+.tog small { display: block; font-weight: 400; color: var(--muted); }
+.tog.done { background: var(--ok-bg); color: var(--ok-fg); border-color: transparent; }
+.tog.done small { color: var(--ok-fg); }
+.whereinfo { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; font-weight: 600; }
+.whereinfo.s-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.whereinfo.s-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.whereinfo.s-crit { background: var(--crit-bg); color: var(--crit-fg); }
+.whereinfo.s-idle { background: var(--idle-bg); color: var(--idle-fg); }
+.whereinfo .t { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+/* painel */
+.seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.attn { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.attn .chip { font-weight: 500; }
+.pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 20px; align-items: start; }
+.pie { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.pie h3 { font-size: 1rem; margin-bottom: 10px; }
+.pie-body { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; }
+.pie svg { width: 150px; height: 150px; display: block; }
+.pie svg text { font-family: var(--font-display); fill: var(--fg); }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.82rem; min-width: 0; }
+.legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+.legend span { overflow-wrap: anywhere; min-width: 0; }
+.legend b { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+@media (max-width: 520px) { .pie-body { grid-template-columns: 1fr; justify-items: center; } .legend { width: 100%; } }
+.reportbox { border: 2px solid var(--accent); border-radius: 14px; padding: 14px; margin-bottom: 20px; background: var(--surface); }
+.reportbox .lead { margin-bottom: 14px; }
+.tablewrap { overflow-x: auto; }
+table.rep { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+table.rep th, table.rep td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.rep th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+table.rep td.n { font-variant-numeric: tabular-nums; }
+.profgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.prof { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.prof .mname { font-size: 1.05rem; }
+.prof small { color: var(--muted); }
+.daynav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.daynav strong { font-family: var(--font-display); }
+.cal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-width: 460px; }
+.calhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.calhead strong { font-family: var(--font-display); text-transform: capitalize; }
+.calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calgrid .dow { text-align: center; font-size: 0.7rem; color: var(--muted); font-weight: 600; padding: 2px 0; }
+.day { aspect-ratio: 1; border: 1px solid transparent; border-radius: 10px; background: var(--surface); position: relative; font-variant-numeric: tabular-nums; font-weight: 600; min-width: 0; }
+.day.out { visibility: hidden; }
+.day.has::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent-strong); }
+.day.today { border-color: var(--fg); }
+.day.sel { background: var(--accent); color: var(--accent-fg); }
+.day.sel::after { background: var(--accent-fg); }
+.logline { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 0.88rem; }
+.logline:first-of-type { border-top: 0; }
+.logline time { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+.logline span { min-width: 0; overflow-wrap: anywhere; }
+.box.flat { padding: 6px 14px; }
+.durrow { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
+.durrow:first-of-type { border-top: 0; }
+.durrow b { font-variant-numeric: tabular-nums; }
+
+/* ajustes */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.box h2 { font-size: 1.05rem; margin-bottom: 4px; }
+.box p.hint { margin: 0 0 12px; color: var(--muted); font-size: 0.85rem; }
+.field { display: grid; gap: 6px; margin-bottom: 10px; }
+.field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.field input, .field textarea, .field select { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.field textarea { min-height: 96px; resize: vertical; }
+.inline { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.inline .field { flex: 1 1 120px; margin-bottom: 0; }
+.list { display: grid; gap: 6px; margin-top: 12px; }
+.item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); min-width: 0; flex-wrap: wrap; }
+.item span { overflow-wrap: anywhere; min-width: 0; }
+.item small { color: var(--muted); margin-left: 8px; }
+.item .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.editform { gap: 8px; }
+.editform input[type="text"], .editform input[type="password"], .editform select { flex: 1 1 140px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 2px solid var(--accent); background: var(--surface); color: var(--fg); }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; width: 100%; font-size: 0.88rem; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; }
+.thr { margin-bottom: 14px; }
+.thr h3 { font-size: 0.92rem; margin-bottom: 6px; }
+
+.emptystate { background: var(--panel); border: 2px dashed var(--accent); border-radius: 12px; padding: 28px 18px; text-align: center; display: grid; gap: 10px; justify-items: center; margin-bottom: 20px; }
+.emptystate h2 { font-size: 1.2rem; }
+.emptystate p { margin: 0; color: var(--muted); max-width: 52ch; }
+.foot { margin-top: 28px; color: var(--muted); font-size: 0.8rem; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.foot .saved { color: var(--ok-fg); font-weight: 600; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 500; z-index: 80; max-width: calc(100% - 32px); }
+.toast[hidden] { display: none; }
+
+/* entrada e janelas */
+.auth, .modal { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: grid; place-items: center; padding: 20px; overflow-y: auto; }
+.modal { z-index: 70; background: rgba(38, 33, 15, 0.45); }
+.auth[hidden], .modal[hidden] { display: none; }
+.authcard { width: min(440px, 100%); background: var(--surface); border: 2px solid var(--accent); border-radius: 16px; padding: 22px; display: grid; gap: 12px; box-shadow: 0 10px 40px rgba(38, 33, 15, 0.12); }
+.authcard .logo { width: 56px; height: 56px; }
+.authcard h2 { font-size: 1.25rem; }
+.authcard p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.authcard .err { color: var(--crit-fg); font-weight: 600; font-size: 0.88rem; min-height: 1.2em; }
+.destpick { display: grid; gap: 8px; }
+.destpick .btn { text-align: left; padding: 12px 14px; font-size: 1rem; }
+.warnbox { background: var(--crit-bg); color: var(--crit-fg); border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; }
+@media (max-width: 760px) { .clock { font-size: 1.3rem; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="top-row">
+      <div class="brandrow">
+        <img class="logo" alt="" src="data:image/png;base64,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">
+        <div class="brand">
+          <h1>Monitoria</h1>
+          <p id="dateline">&nbsp;</p>
+        </div>
+      </div>
+      <div class="clock" id="clock" aria-label="Hora atual">--:--:--</div>
+    </div>
+    <div class="sess">
+      <button class="chipbtn" data-action="pickDest" aria-label="Trocar de destino">Destino: <b id="destName">—</b> ▾</button>
+      <span class="chipbtn" id="userName" style="cursor:default">—</span>
+      <button class="chipbtn" data-action="logout">Sair</button>
+    </div>
+    <div class="counts" id="counts"></div>
+  </header>
+
+  <div class="banner" id="banner" hidden role="status"></div>
+  <div class="banner rest" id="restBanner" hidden role="status"></div>
+
+  <main>
+    <section class="panel" id="panel-escalas" role="tabpanel" aria-label="Escalas do dia">
+      <h2 class="sech">Escalas do dia</h2>
+      <p class="lead">Toque na seta de um monitor para ver mais opções. Ao colocar um monitor em uma escala, quem estava nela volta para "Sem escala". Use "Monitor extra" quando a escala precisar de dois.</p>
+      <div id="boardDia"></div>
+    </section>
+
+    <section class="panel" id="panel-noite" role="tabpanel" aria-label="Escalas da noite" hidden>
+      <h2 class="sech">Escalas da noite</h2>
+      <p class="lead" id="nightLead"></p>
+      <div id="boardNoite"></div>
+    </section>
+
+    <section class="panel" id="panel-refeicao-banho" role="tabpanel" aria-label="Refeição e banho" hidden>
+      <h2 class="sech">Refeições e banho agora</h2>
+      <p class="lead" id="mealLead"></p>
+      <div id="boardMeal"></div>
+      <h2 class="sech">Controle de refeição e banho</h2>
+      <p class="lead">Toque em um quadro para ver só quem ainda falta naquele item.</p>
+      <div class="sumrow" id="sumrow"></div>
+      <div class="filters">
+        <button class="btn" id="filterAll" data-filter="all" aria-pressed="true">Mostrar todos</button>
+        <span class="spacer"></span>
+        <button class="btn danger" id="resetShift" data-action="resetShift">Limpar refeições e banho de todos</button>
+      </div>
+      <div class="rows" id="rows"></div>
+    </section>
+
+    <section class="panel" id="panel-galera" role="tabpanel" aria-label="Acompanhantes e galera" hidden>
+      <p class="lead" style="margin-top:0">Acompanhantes e galera são grupos diferentes. Em ambos o tempo não conta enquanto estão com os hóspedes. Eles continuam disponíveis nos menus das escalas. Ao entrar em uma escala o cronômetro começa; ao sair, voltam para cá.</p>
+      <h2 class="sech">Acompanhantes</h2>
+      <form id="addAcomp" class="box" style="margin-bottom:16px">
+        <div class="inline">
+          <div class="field"><label for="acompName">Novo acompanhante</label><input id="acompName" type="text" placeholder="Nome" autocomplete="off"></div>
+          <button class="btn primary" type="submit">Adicionar</button>
+        </div>
+      </form>
+      <div id="acompHost"></div>
+      <h2 class="sech">Monitor galera</h2>
+      <form id="addGalera" class="box" style="margin-bottom:16px">
+        <div class="inline">
+          <div class="field"><label for="galeraName">Novo monitor galera</label><input id="galeraName" type="text" placeholder="Nome" autocomplete="off"></div>
+          <button class="btn primary" type="submit">Adicionar</button>
+        </div>
+      </form>
+      <div id="galeraHost"></div>
+    </section>
+
+    <section class="panel" id="panel-painel" role="tabpanel" aria-label="Painel" hidden>
+      <div id="chartHost"></div>
+    </section>
+
+    <section class="panel" id="panel-monitores" role="tabpanel" aria-label="Ajustes" hidden>
+      <div class="cols">
+        <div class="box">
+          <h2>Cadastrar monitores</h2>
+          <p class="hint">Um nome por linha. Os novos entram como "Sem escala".</p>
+          <form id="addMonitors">
+            <div class="field"><label for="newNames">Nomes</label><textarea id="newNames" placeholder="Ana&#10;Bruno&#10;Carla"></textarea></div>
+            <div class="field"><label for="newType">Tipo</label>
+              <select id="newType"><option value="monitor">Monitor</option><option value="acompanhante">Acompanhante</option><option value="galera">Monitor galera</option></select>
+            </div>
+            <button class="btn primary" type="submit">Adicionar</button>
+          </form>
+          <div class="list" id="roster"></div>
+        </div>
+
+        <div class="box">
+          <h2>Escalas do hotel</h2>
+          <p class="hint">Escalas de refeição e banho aparecem na aba Refeição e marcam o item automaticamente.</p>
+          <form id="addStation">
+            <div class="inline">
+              <div class="field"><label for="stName">Nome da escala</label><input id="stName" type="text" placeholder="Ex.: Kids Club" autocomplete="off"></div>
+              <div class="field"><label for="stKind">Tipo</label>
+                <select id="stKind">
+                  <option value="post">Posto de dia</option>
+                  <option value="night">Posto da noite</option>
+                  <option value="meal">Refeição</option>
+                  <option value="bath">Banho</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:10px"><button class="btn primary" type="submit">Adicionar escala</button></div>
+          </form>
+          <div class="list" id="stationList"></div>
+        </div>
+
+        <div class="box">
+          <h2>Tempos de alerta</h2>
+          <p class="hint">Verde ao entrar. Laranja no primeiro limite, vermelho no segundo.</p>
+          <div class="thr"><h3>Escalas do dia</h3><div class="inline">
+            <div class="field"><label for="warnMin">Laranja (min)</label><input class="thrin" id="warnMin" type="number" min="1" max="600" value="50"></div>
+            <div class="field"><label for="critMin">Vermelho (min)</label><input class="thrin" id="critMin" type="number" min="1" max="600" value="60"></div></div></div>
+          <div class="thr"><h3>Escalas da noite</h3><div class="inline">
+            <div class="field"><label for="nwarnMin">Laranja (min)</label><input class="thrin" id="nwarnMin" type="number" min="1" max="600" value="60"></div>
+            <div class="field"><label for="ncritMin">Vermelho (min)</label><input class="thrin" id="ncritMin" type="number" min="1" max="600" value="75"></div></div></div>
+          <div class="thr"><h3>Refeições e banho</h3><div class="inline">
+            <div class="field"><label for="mwarnMin">Laranja (min)</label><input class="thrin" id="mwarnMin" type="number" min="1" max="600" value="50"></div>
+            <div class="field"><label for="mcritMin">Vermelho (min)</label><input class="thrin" id="mcritMin" type="number" min="1" max="600" value="60"></div></div></div>
+        </div>
+
+        <div class="box">
+          <h2>Ciclo automático</h2>
+          <p class="hint">Às 02:00 o relatório do dia é salvo e todos saem das escalas. Às 07:00 começa um novo ciclo e as marcações de refeição e banho são limpas. O Calendário guarda cada dia.</p>
+        </div>
+
+        <div class="box" id="accountBox">
+          <h2>Minha conta</h2>
+          <p class="hint" id="accountHint"></p>
+          <form id="pwForm">
+            <div class="inline">
+              <div class="field"><label for="newPw">Nova senha</label><input id="newPw" type="password" autocomplete="new-password" minlength="4"></div>
+              <button class="btn primary" type="submit">Trocar senha</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="box" id="destBox" hidden>
+          <h2>Destinos</h2>
+          <p class="hint">Cada destino tem a sua própria equipe, escalas e histórico. Abrir outro destino não muda o que os outros aparelhos estão vendo.</p>
+          <form id="addDest">
+            <div class="inline">
+              <div class="field"><label for="destNew">Novo destino</label><input id="destNew" type="text" placeholder="Ex.: Resort Praia" autocomplete="off"></div>
+              <button class="btn primary" type="submit">Criar destino</button>
+            </div>
+          </form>
+          <div class="list" id="destList"></div>
+        </div>
+
+        <div class="box" id="userBox" hidden>
+          <h2>Usuários</h2>
+          <p class="hint">Cada pessoa entra com o próprio nome e senha e abre apenas os destinos liberados para ela.</p>
+          <form id="addUser">
+            <div class="field"><label for="uName">Nome</label><input id="uName" type="text" autocomplete="off"></div>
+            <div class="field"><label for="uPw">Senha</label><input id="uPw" type="password" autocomplete="new-password" minlength="4"></div>
+            <div class="checks"><label><input type="checkbox" id="uAdmin"> Administrador</label></div>
+            <div class="checks" id="uDests"></div>
+            <div style="margin-top:10px"><button class="btn primary" type="submit">Criar usuário</button></div>
+          </form>
+          <div class="list" id="userList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot">
+    <span id="syncState">Conectando…</span>
+    <span class="saved" id="savedAt"></span>
+    <span>Toda movimentação é salva na hora e entra no histórico do monitor.</span>
+  </div>
+</div>
+
+<nav class="island" role="tablist" aria-label="Seções">
+  <button class="itab" role="tab" id="tab-escalas" data-tab="escalas" aria-selected="true" aria-label="Escalas do dia">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>Escalas</button>
+  <button class="itab" role="tab" id="tab-noite" data-tab="noite" aria-selected="false" aria-label="Escalas da noite">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>Noite</button>
+  <button class="itab" role="tab" id="tab-refeicao-banho" data-tab="refeicao-banho" aria-selected="false" aria-label="Refeição e banho">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 3.8-3.5 7v3h3.5"/></svg>Refeição</button>
+  <button class="itab" role="tab" id="tab-galera" data-tab="galera" aria-selected="false" aria-label="Acompanhantes e galera">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.6c2.3.2 3.8 1.9 3.8 4.4"/></svg>Galera</button>
+  <button class="itab" role="tab" id="tab-painel" data-tab="painel" aria-selected="false" aria-label="Painel, perfis e calendário">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.6A9 9 0 0 1 21.4 9H15z"/></svg>Painel</button>
+  <button class="itab" role="tab" id="tab-monitores" data-tab="monitores" aria-selected="false" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ajustes</button>
+</nav>
+
+<div class="auth" id="auth"><div class="authcard" id="authCard"></div></div>
+<div class="modal" id="modal" hidden><div class="authcard" id="modalCard"></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= Constantes ================= */
+  var DEFAULT_STATIONS = [
+    { id: "recreacao", name: "Recreação", kind: "post" },
+    { id: "piscina", name: "Piscina", kind: "post" },
+    { id: "playground", name: "Playground", kind: "post" },
+    { id: "restaurante", name: "Restaurante", kind: "post" },
+    { id: "recepcao", name: "Recepção", kind: "post" },
+    { id: "show", name: "Show / Teatro", kind: "post", night: true },
+    { id: "baladinha", name: "Baladinha", kind: "post", night: true },
+    { id: "ronda", name: "Ronda dos quartos", kind: "post", night: true },
+    { id: "recnoite", name: "Recepção noturna", kind: "post", night: true },
+    { id: "cafe", name: "Café da manhã", kind: "meal" },
+    { id: "almoco", name: "Almoço", kind: "meal" },
+    { id: "coffee-tarde", name: "Coffee da tarde", kind: "meal" },
+    { id: "jantar", name: "Jantar", kind: "meal" },
+    { id: "coffee-noite", name: "Coffee da noite", kind: "meal" },
+    { id: "banho", name: "Banho", kind: "bath" }
+  ];
+  var FREE = { id: "livre", name: "Sem escala", kind: "free" };
+  var STVER = 3;
+  var TABS = ["escalas", "noite", "refeicao-banho", "galera", "painel", "monitores"];
+  var TYPE_LABEL = { monitor: "Monitor", acompanhante: "Acompanhante", galera: "Monitor galera" };
+  var PAL = ["#f7c80e", "#26210f", "#1d9a52", "#ec7a14", "#3b82c4", "#8a5cc2", "#14a3a3", "#c2548a", "#8c7a2a"];
+  var OTHER_COLOR = "#9b9577";
+  var HOUR = 3600000, MIN = 60000;
+
+  /* ================= Estado ================= */
+  var db = null, dbReal = false;
+  var users = {}, destinos = {}, metaLoaded = { u: false, d: false };
+  var session = null, pickerOpen = false, authErr = "";
+  var store = null;
+  var monitors = {}, cfg = {}, logs = [], reports = {};
+  var loadedMon = false, loadedCfg = false, loadedRep = false, resetting = false;
+  var filter = "all", currentTab = "escalas", openSet = {}, editing = null, CS = 0;
+  var pv = "graficos", prof = null, selDay = null, calM = null, dayCache = {};
+  var delState = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+  }
+  function rid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ================= Banco local (quando o compartilhado não está disponível) ================= */
+  function makeLocalDb() {
+    var KEY = "monitoria-localdb-v1", data = {}, subs = [];
+    try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+    function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+    function clone(o) { return o === undefined ? undefined : JSON.parse(JSON.stringify(o)); }
+    function merge(a, b) {
+      var o = Object.assign({}, a);
+      Object.keys(b).forEach(function (k) {
+        var v = b[k];
+        if (v && typeof v === "object" && !Array.isArray(v) && o[k] && typeof o[k] === "object" && !Array.isArray(o[k])) o[k] = merge(o[k], v); else o[k] = v;
+      });
+      return o;
+    }
+    function docSnap(path) {
+      var d = data[path];
+      return { id: path.split("/").pop(), exists: d !== undefined, data: function () { return clone(d); }, metadata: { fromCache: false, hasPendingWrites: false } };
+    }
+    function evalQ(q) {
+      var pre = q.path + "/";
+      var rows = Object.keys(data).filter(function (k) { return k.indexOf(pre) === 0 && k.slice(pre.length).indexOf("/") < 0; })
+        .map(function (k) { return { id: k.slice(pre.length), d: data[k] }; });
+      q.w.forEach(function (w) {
+        rows = rows.filter(function (r) {
+          var v = r.d[w[0]];
+          switch (w[1]) { case "==": return v === w[2]; case "!=": return v !== w[2]; case "<": return v < w[2]; case "<=": return v <= w[2]; case ">": return v > w[2]; case ">=": return v >= w[2]; default: return true; }
+        });
+      });
+      rows.sort(function (a, b) {
+        if (q.o) { var x = a.d[q.o[0]], y = b.d[q.o[0]]; return (x < y ? -1 : x > y ? 1 : 0) * (q.o[1] === "desc" ? -1 : 1); }
+        return a.id < b.id ? -1 : 1;
+      });
+      if (q.l) rows = rows.slice(0, q.l);
+      return {
+        docs: rows.map(function (r) { return { id: r.id, exists: true, data: function () { return clone(r.d); }, metadata: { fromCache: false } }; }),
+        size: rows.length, empty: !rows.length, metadata: { fromCache: false, hasPendingWrites: false }
+      };
+    }
+    function notify() {
+      subs.slice().forEach(function (s) {
+        setTimeout(function () { if (subs.indexOf(s) >= 0) s.fn(s.kind === "doc" ? docSnap(s.path) : evalQ(s.q)); }, 0);
+      });
+    }
+    function query(q) {
+      return {
+        path: q.path,
+        where: function (f, op, v) { return query({ path: q.path, w: q.w.concat([[f, op, v]]), o: q.o, l: q.l }); },
+        orderBy: function (f, d) { return query({ path: q.path, w: q.w, o: [f, d || "asc"], l: q.l }); },
+        limit: function (n) { return query({ path: q.path, w: q.w, o: q.o, l: n }); },
+        get: function () { return Promise.resolve(evalQ(q)); },
+        onSnapshot: function (fn) {
+          var s = { kind: "col", q: q, fn: fn }; subs.push(s);
+          setTimeout(function () { if (subs.indexOf(s) >= 0) fn(evalQ(q)); }, 0);
+          return function () { subs = subs.filter(function (x) { return x !== s; }); };
+        }
+      };
+    }
+    function colRef(path) {
+      var c = query({ path: path, w: [], o: null, l: 0 });
+      c.doc = function (id) { return docRef(path + "/" + (id || rid("l"))); };
+      c.add = function (d) { var r = c.doc(); return r.set(d).then(function () { return r; }); };
+      return c;
+    }
+    function docRef(path) {
+      return {
+        id: path.split("/").pop(), path: path,
+        get: function () { return Promise.resolve(docSnap(path)); },
+        set: function (d) { data[path] = clone(d); save(); notify(); return Promise.resolve(); },
+        update: function (d) {
+          if (data[path] === undefined) return Promise.reject({ code: "invalid_argument", message: "missing" });
+          data[path] = merge(data[path], clone(d)); save(); notify(); return Promise.resolve();
+        },
+        delete: function () { delete data[path]; save(); notify(); return Promise.resolve(); },
+        onSnapshot: function (fn) {
+          var s = { kind: "doc", path: path, fn: fn }; subs.push(s);
+          setTimeout(function () { if (subs.indexOf(s) >= 0) fn(docSnap(path)); }, 0);
+          return function () { subs = subs.filter(function (x) { return x !== s; }); };
+        },
+        acquire: function () { return Promise.resolve({ acquired: true }); },
+        collection: function (p) { return colRef(path + "/" + p); }
+      };
+    }
+    return { doc: docRef, collection: colRef };
+  }
+
+  /* ================= Utilidades de tempo e escalas ================= */
+  function lastBoundary(hour) {
+    var b = new Date(); b.setHours(hour, 0, 0, 0);
+    if (b.getTime() > Date.now()) b.setDate(b.getDate() - 1);
+    return b.getTime();
+  }
+  function dayKey(ts) { var d = new Date(ts - 7 * HOUR); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function dayStart(key) { var a = key.split("-"); return new Date(+a[0], +a[1] - 1, +a[2], 7, 0, 0, 0).getTime(); }
+  function todayKey() { return dayKey(Date.now()); }
+  function curDay() { return selDay || todayKey(); }
+  function fmtDay(key) { var a = key.split("-"); return a[2] + "/" + a[1] + "/" + a[0]; }
+
+  function stations() {
+    var s = cfg.stations;
+    return (cfg.stver === STVER && Array.isArray(s) && s.length) ? s : DEFAULT_STATIONS;
+  }
+  function allStations() { return stations().concat([FREE]); }
+  function stationById(id) {
+    var list = allStations();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return FREE;
+  }
+  function dayPosts() { return stations().filter(function (s) { return s.kind === "post" && !s.night; }); }
+  function nightPosts() { return stations().filter(function (s) { return s.kind === "post" && s.night; }); }
+  function pauseStations() { return stations().filter(function (s) { return s.kind === "meal" || s.kind === "bath"; }); }
+  function mealStations() { return stations().filter(function (s) { return s.kind === "meal"; }); }
+  function mins(key, def) { var v = Number(cfg[key]); return v > 0 ? v : def; }
+  function limits(st) {
+    if (st.kind === "meal" || st.kind === "bath") return { w: mins("mwarn", 50) * MIN, c: Math.max(mins("mwarn", 50), mins("mcrit", 60)) * MIN };
+    if (st.night) return { w: mins("nwarn", 60) * MIN, c: Math.max(mins("nwarn", 60), mins("ncrit", 75)) * MIN };
+    return { w: mins("warn", 50) * MIN, c: Math.max(mins("warn", 50), mins("crit", 60)) * MIN };
+  }
+  function statusFor(st, since, now) {
+    if (st.kind === "free") return "idle";
+    var el = now - (since || now), lim = limits(st);
+    return el >= lim.c ? "crit" : el >= lim.w ? "warn" : "ok";
+  }
+  function statusOf(m, now) { return statusFor(stationById(m.loc || "livre"), m.since, now); }
+  var PILL_POST = { ok: "Na escala", warn: "Rodar", crit: "Atrasado", idle: "Livre" };
+  var PILL_PAUSE = { ok: "Na pausa", warn: "Demorando", crit: "Atrasado", idle: "Livre" };
+  function pillText(s, st) { return (st.kind === "meal" || st.kind === "bath" ? PILL_PAUSE : PILL_POST)[s]; }
+  function fmtElapsed(ms) {
+    if (ms < 0) ms = 0;
+    var t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h > 0 ? h + ":" + p2(m) + ":" + p2(s) : p2(m) + ":" + p2(s);
+  }
+  function fmtMin(ms) { return Math.round(ms / MIN) + " min"; }
+  function fmtDur(ms) { var m = Math.round(ms / MIN); return m < 60 ? m + " min" : Math.floor(m / 60) + "h" + p2(m % 60); }
+  function fmtClock(ts) { var d = new Date(ts); return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+  function mapOf(m, k) { return m && m[k] && typeof m[k] === "object" ? m[k] : {}; }
+  function typeOf(m) { return m.type === "galera" || m.type === "acompanhante" ? m.type : "monitor"; }
+  function applyPatch(cur, patch) {
+    var out = Object.assign({}, cur || {}, patch);
+    ["meals", "took", "stay"].forEach(function (k) { if (patch[k]) out[k] = Object.assign({}, mapOf(cur, k), patch[k]); });
+    return out;
+  }
+  function mealTs(m, k) { var t = mapOf(m, "meals")[k]; return t && t >= CS ? t : 0; }
+  function bathOn(m) { return !!m.bath && (!m.bathAt || m.bathAt >= CS); }
+  function stayMs(m, k) { var e = mapOf(m, "stay")[k]; return e && e.at >= CS ? e.ms : 0; }
+  function tookEntry(m, k) { var e = mapOf(m, "took")[k]; return e && e.at >= CS ? e : null; }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $("toast"); el.textContent = msg; el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 3400);
+  }
+  function fail(e) {
+    var code = e && e.code;
+    if (code === "invalid_argument" || code === "not_granted") toast("Você não tem permissão para editar.");
+    else if (code === "quota_exceeded") toast("Limite de dados atingido. Remova monitores ou histórico antigo.");
+    else toast("Não foi possível salvar. Tente de novo.");
+  }
+  function saved() { var d = new Date(); $("savedAt").textContent = "Salvo às " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); }
+  function run(p) { return Promise.resolve(p).then(saved).catch(fail); }
+
+  /* ================= Senhas ================= */
+  function hashPw(salt, pw) {
+    var s = salt + ":" + pw;
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (b) {
+          return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+        });
+      }
+    } catch (e) {}
+    var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return Promise.resolve("w" + (h >>> 0).toString(16));
+  }
+  function makeCred(pw) {
+    var salt = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    return hashPw(salt, pw).then(function (hash) { return { salt: salt, hash: hash }; });
+  }
+  function checkPw(u, pw) { return hashPw(u.salt, pw).then(function (h) { return h === u.hash; }); }
+
+  /* ================= Sessão, usuários e destinos ================= */
+  function loadSession() {
+    try { var s = JSON.parse(sessionStorage.getItem("monitoria-sess")); if (s && s.uid) return s; } catch (e) {}
+    return null;
+  }
+  function saveSession() { try { sessionStorage.setItem("monitoria-sess", JSON.stringify(session)); } catch (e) {} }
+  function lastDest(uid) { try { return localStorage.getItem("monitoria-last-" + uid); } catch (e) { return null; } }
+  function setLastDest(uid, d) { try { localStorage.setItem("monitoria-last-" + uid, d); } catch (e) {} }
+  function me() { return session && users[session.uid] ? users[session.uid] : null; }
+  function isAdmin() { var u = me(); return !!(u && u.admin); }
+  function canAccess(u, destId) {
+    if (!u || !destinos[destId]) return false;
+    if (u.admin) return true;
+    var d = Array.isArray(u.dest) ? u.dest : [];
+    return d.indexOf("all") >= 0 || d.indexOf(destId) >= 0;
+  }
+  function accessibleDests() {
+    var u = me();
+    return Object.keys(destinos).filter(function (id) { return canAccess(u, id); })
+      .sort(function (a, b) { return String(destinos[a].name).localeCompare(String(destinos[b].name), "pt-BR"); });
+  }
+  function baseOf(id) { return id === "principal" ? "" : "d/" + id + "/"; }
+  function sortedUsers() {
+    return Object.keys(users).map(function (id) { return Object.assign({ id: id }, users[id]); })
+      .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "pt-BR"); });
+  }
+
+  function renderAuth() {
+    var el = $("auth"), card = $("authCard");
+    var logo = '<img class="logo" alt="" src="' + document.querySelector(".brandrow .logo").getAttribute("src") + '">';
+    var ready = metaLoaded.u && metaLoaded.d;
+    var h = "";
+    if (!ready) {
+      h = logo + "<h2>Monitoria</h2><p>Carregando usuários e destinos…</p>";
+    } else if (!Object.keys(users).length) {
+      h = logo + "<h2>Criar o primeiro acesso</h2><p>Esta pessoa será a administradora e poderá criar outros usuários e destinos.</p>" +
+        '<form data-authform="setup"><div class="field"><label for="aName">Nome</label><input id="aName" type="text" autocomplete="username" required></div>' +
+        '<div class="field"><label for="aPw">Senha (mínimo 4 caracteres)</label><input id="aPw" type="password" autocomplete="new-password" minlength="4" required></div>' +
+        '<div class="field"><label for="aPw2">Repita a senha</label><input id="aPw2" type="password" autocomplete="new-password" minlength="4" required></div>' +
+        '<div class="err" role="alert">' + esc(authErr) + '</div><button class="btn primary" type="submit">Criar e entrar</button></form>';
+    } else if (!me()) {
+      var opts = sortedUsers().map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name) + "</option>"; }).join("");
+      h = logo + "<h2>Entrar na Monitoria</h2><p>Escolha o seu nome e digite a senha.</p>" +
+        '<form data-authform="login"><div class="field"><label for="aUser">Usuário</label><select id="aUser">' + opts + "</select></div>" +
+        '<div class="field"><label for="aPw">Senha</label><input id="aPw" type="password" autocomplete="current-password" required></div>' +
+        '<div class="err" role="alert">' + esc(authErr) + '</div><button class="btn primary" type="submit">Entrar</button>' +
+        '<p>Esqueceu a senha? Peça a um administrador para redefinir em Ajustes.</p></form>';
+    } else {
+      var ids = accessibleDests();
+      if (!ids.length) {
+        h = logo + "<h2>Nenhum destino liberado</h2><p>" + (isAdmin() ? "Crie o primeiro destino." : "Peça a um administrador para liberar um destino para você.") + "</p>" +
+          (isAdmin() ? '<form data-authform="newdest"><div class="field"><label for="aDest">Nome do destino</label><input id="aDest" type="text" required></div><button class="btn primary" type="submit">Criar destino</button></form>' : "") +
+          '<button class="btn" data-action="logout">Sair</button>';
+      } else {
+        h = logo + "<h2>Abrir qual destino?</h2><p>Olá, " + esc(me().name) + ". Cada destino funciona separado dos outros.</p>" +
+          '<div class="destpick">' + ids.map(function (id) { return '<button class="btn" data-action="openDest" data-id="' + esc(id) + '">' + esc(destinos[id].name) + (session.dest === id ? " · aberto agora" : "") + "</button>"; }).join("") + "</div>" +
+          '<div class="inline">' + (pickerOpen && session.dest ? '<button class="btn" data-action="closePicker">Cancelar</button>' : "") + '<button class="btn" data-action="logout">Sair</button></div>';
+      }
+    }
+    var needOverlay = !ready || !Object.keys(users).length || !me() || pickerOpen || !session.dest || !canAccess(me(), session.dest);
+    if (ready && me() && !pickerOpen && (!session.dest || !canAccess(me(), session.dest))) {
+      var list = accessibleDests();
+      var pref = lastDest(session.uid);
+      if (list.length === 1 || (pref && list.indexOf(pref) >= 0 && false)) { openDest(list[0]); return; }
+    }
+    el.hidden = !needOverlay;
+    if (needOverlay) {
+      if (card.getAttribute("data-h") !== h) { card.innerHTML = h; card.setAttribute("data-h", h); }
+    }
+  }
+
+  function openDest(id) {
+    if (!me() || !canAccess(me(), id)) return;
+    if (store && session.dest === id && !pickerOpen) { pickerOpen = false; renderAuth(); return; }
+    if (store) { store.dispose(); store = null; }
+    session.dest = id; saveSession(); setLastDest(session.uid, id);
+    pickerOpen = false;
+    monitors = {}; cfg = {}; logs = []; reports = {}; loadedMon = loadedCfg = loadedRep = false;
+    openSet = {}; editing = null; prof = null; selDay = null; dayCache = {}; filter = "all";
+    store = makeStore(baseOf(id));
+    $("auth").hidden = true; $("authCard").setAttribute("data-h", "");
+    renderHeader(); syncCfgInputs(); renderAll();
+  }
+  function closeStore() { if (store) { store.dispose(); store = null; } monitors = {}; cfg = {}; logs = []; reports = {}; loadedMon = loadedCfg = loadedRep = false; renderAll(); }
+  function logout() {
+    closeStore(); session = null; pickerOpen = false; authErr = "";
+    try { sessionStorage.removeItem("monitoria-sess"); } catch (e) {}
+    renderHeader(); renderAuth();
+  }
+  function renderHeader() {
+    var u = me();
+    $("userName").textContent = u ? u.name + (u.admin ? " · admin" : "") : "—";
+    $("destName").textContent = session && session.dest && destinos[session.dest] ? destinos[session.dest].name : "—";
+    $("destBox").hidden = !isAdmin(); $("userBox").hidden = !isAdmin();
+    $("accountHint").textContent = u ? "Você está entrando como " + u.name + "." : "";
+  }
+  function onMetaChange() {
+    if (metaLoaded.u && metaLoaded.d) {
+      if (session && !users[session.uid]) { closeStore(); session = null; try { sessionStorage.removeItem("monitoria-sess"); } catch (e) {} toast("Este usuário não existe mais."); }
+      if (session && session.dest && store && !canAccess(me(), session.dest)) { closeStore(); session.dest = null; saveSession(); toast("Este destino não está mais disponível para você."); }
+    }
+    if (metaLoaded.u && metaLoaded.d && session && session.dest && !store && !pickerOpen && canAccess(me(), session.dest)) { openDest(session.dest); return; }
+    renderHeader(); renderAuth(); renderAccount();
+  }
+  function startMeta() {
+    db.collection("users").onSnapshot(function (s) {
+      var n = {}; s.docs.forEach(function (d) { n[d.id] = Object.assign({}, d.data()); });
+      users = n; metaLoaded.u = true; onMetaChange();
+    }, function () { $("syncState").textContent = "Sem conexão com os dados compartilhados."; });
+    db.collection("destinos").onSnapshot(function (s) {
+      var n = {}; s.docs.forEach(function (d) { n[d.id] = Object.assign({}, d.data()); });
+      destinos = n; metaLoaded.d = true; onMetaChange();
+    }, function () {});
+    setTimeout(function () { if (!(metaLoaded.u && metaLoaded.d)) $("authCard").insertAdjacentHTML("beforeend", "<p>Os dados ainda não responderam. Verifique a conexão.</p>"); }, 10000);
+  }
+
+  /* ================= Armazenamento por destino ================= */
+  function makeStore(base) {
+    var col = db.collection(base + "monitors"), cfgDoc = db.doc(base + "config/main"), logCol = db.collection(base + "log"), repCol = db.collection(base + "reports");
+    var holder = "h" + Math.random().toString(36).slice(2, 10), unsubs = [], dead = false;
+    var timer = setTimeout(function () {
+      if (!dead && !(loadedMon && loadedCfg)) $("syncState").textContent = "Os dados ainda não responderam. O que aparece pode estar desatualizado.";
+    }, 10000);
+    unsubs.push(col.onSnapshot(function (snap) {
+      if (dead) return;
+      var next = {}; snap.docs.forEach(function (d) { next[d.id] = Object.assign({}, d.data()); });
+      monitors = next; loadedMon = true;
+      if (!snap.metadata.fromCache) { clearTimeout(timer); $("syncState").textContent = dbReal ? "Sincronizado entre todos os aparelhos" : "Salvo apenas neste navegador (Firebase não configurado)"; }
+      renderAll();
+    }, function () { $("syncState").textContent = "Sem conexão com os dados compartilhados."; }));
+    unsubs.push(cfgDoc.onSnapshot(function (snap) {
+      if (dead) return;
+      cfg = snap.exists ? Object.assign({}, snap.data()) : {};
+      loadedCfg = true; syncCfgInputs(); renderAll();
+    }, function () {}));
+    unsubs.push(logCol.orderBy("at", "desc").limit(500).onSnapshot(function (snap) {
+      if (dead) return;
+      logs = snap.docs.map(function (d) { return d.data(); });
+      if (currentTab === "painel") renderPainel();
+    }, function () {}));
+    unsubs.push(repCol.orderBy("at", "desc").limit(120).onSnapshot(function (snap) {
+      if (dead) return;
+      var n = {}; snap.docs.forEach(function (d) { n[d.id] = Object.assign({}, d.data()); });
+      reports = n; loadedRep = true;
+      if (currentTab === "painel") renderPainel();
+    }, function () {}));
+    return {
+      write: function (id, patch) {
+        var cur = monitors[id];
+        monitors[id] = applyPatch(cur, patch); renderAll();
+        return cur ? col.doc(id).update(patch) : col.doc(id).set(patch);
+      },
+      remove: function (id) { delete monitors[id]; renderAll(); return col.doc(id).delete(); },
+      saveCfg: function (patch) { cfg = Object.assign({}, cfg, patch); renderAll(); return cfgDoc.set(cfg); },
+      log: function (e) { return logCol.add(e); },
+      saveReport: function (key, rep) { return repCol.doc(key).set(rep); },
+      hasReport: function (key) { return repCol.doc(key).get().then(function (s) { return s.exists; }); },
+      dayLogs: function (s, e) {
+        return logCol.where("at", ">=", s).where("at", "<", e).orderBy("at", "desc").limit(1000).get().then(function (snap) { return snap.docs.map(function (d) { return d.data(); }); });
+      },
+      lock: function (fn) {
+        return db.doc(base + "config/lock").acquire({ holder: holder, ttlMs: 30000 }).then(function (r) { return r.acquired ? fn() : null; });
+      },
+      dispose: function () { dead = true; clearTimeout(timer); unsubs.forEach(function (u) { try { u(); } catch (e) {} }); }
+    };
+  }
+
+  /* ================= Ações de monitores ================= */
+  function logFor(m, text) { return store.log({ at: Date.now(), mid: m.id, name: m.name, text: text }); }
+  function stintPatch(m, now, endAt) {
+    var st = stationById(m.loc || "livre");
+    if (st.kind !== "post") return null;
+    var end = endAt || now, el = end - (m.since || end);
+    if (el <= 0) return null;
+    var o = {}; o[st.id] = { ms: stayMs(m, st.id) + el, at: end };
+    return { stay: o };
+  }
+  function pausePatch(m, now, endAt) {
+    var st = stationById(m.loc || "livre");
+    if (st.kind !== "meal" && st.kind !== "bath") return null;
+    var end = endAt || now, el = end - (m.since || end);
+    var o = {}; o[st.id] = { ms: Math.max(0, el), at: end };
+    return { took: o, ms: el, st: st };
+  }
+
+  function moveMonitor(id, loc, mode) {
+    var m = monitors[id]; if (!m || !store) return;
+    var to = stationById(loc), from = stationById(m.loc || "livre");
+    var extra = mode === "extra" && to.kind === "post";
+    if ((m.loc || "livre") === to.id && !!m.extra === extra) return;
+    var now = Date.now(), me2 = Object.assign({ id: id }, m), ops = [];
+    var patch = { loc: to.id, since: now, extra: extra }, pre = "";
+    if (from.id !== to.id) {
+      var sp = stintPatch(m, now); if (sp) patch.stay = sp.stay;
+      var pp = pausePatch(m, now);
+      if (pp) { patch.took = pp.took; pre = "voltou do " + from.name.toLowerCase() + " (demorou " + fmtMin(pp.ms) + ")"; }
+    }
+    if (to.kind === "meal") { patch.meals = {}; patch.meals[to.id] = now; patch.took = patch.took || {}; patch.took[to.id] = null; }
+    if (to.kind === "bath") { patch.bath = true; patch.bathAt = now; patch.took = patch.took || {}; patch.took[to.id] = null; }
+    var text;
+    if (to.kind === "free") text = pre || ("saiu de " + from.name);
+    else {
+      var enter = "entrou em " + to.name + (extra ? " como monitor extra" : "") +
+        (to.kind === "meal" ? " (refeição marcada como feita)" : to.kind === "bath" ? " (banho marcado como feito)" : "");
+      text = pre ? pre + " e " + enter : (from.kind === "free" ? enter : "saiu de " + from.name + " e " + enter);
+    }
+    ops.push(store.write(id, patch), logFor(me2, text));
+    if (to.kind === "post" && !extra) {
+      Object.keys(monitors).forEach(function (oid) {
+        var o = monitors[oid];
+        if (oid !== id && (o.loc || "livre") === to.id && !o.extra) {
+          var op = { loc: "livre", since: now, extra: false }, osp = stintPatch(o, now); if (osp) op.stay = osp.stay;
+          ops.push(store.write(oid, op), logFor(Object.assign({ id: oid }, o), "foi substituído por " + m.name + " em " + to.name));
+        }
+      });
+    }
+    run(Promise.all(ops));
+  }
+  function toggleMeal(id, key) {
+    var m = monitors[id]; if (!m) return;
+    var st = stationById(key), on = !mealTs(m, key);
+    var patch = { meals: {} }; patch.meals[key] = on ? Date.now() : null;
+    run(Promise.all([store.write(id, patch), logFor(Object.assign({ id: id }, m), (on ? "marcou " : "desmarcou ") + st.name)]));
+  }
+  function toggleBath(id) {
+    var m = monitors[id]; if (!m) return;
+    var on = !bathOn(m);
+    run(Promise.all([store.write(id, { bath: on, bathAt: on ? Date.now() : null }), logFor(Object.assign({ id: id }, m), (on ? "marcou " : "desmarcou ") + "banho")]));
+  }
+
+  /* ================= Ciclo automático e relatório ================= */
+  function buildReport(now, b2) {
+    var cs = b2 - 19 * HOUR, mons = [], names = {}, any = false;
+    allStations().forEach(function (s) { names[s.id] = s.name; });
+    Object.keys(monitors).forEach(function (id) {
+      var m = monitors[id], stay = {}, took = {}, meals = [];
+      Object.keys(mapOf(m, "stay")).forEach(function (k) { var e = m.stay[k]; if (e && e.at >= cs && e.ms > 0) { stay[k] = e.ms; any = true; } });
+      Object.keys(mapOf(m, "took")).forEach(function (k) { var e = m.took[k]; if (e && e.at >= cs && e.ms > 0) { took[k] = e.ms; any = true; } });
+      var st = stationById(m.loc || "livre");
+      if ((m.since || 0) < b2 && m.since >= cs) {
+        if (st.kind === "post") { stay[st.id] = (stay[st.id] || 0) + (b2 - m.since); any = true; }
+        if (st.kind === "meal" || st.kind === "bath") { took[st.id] = (took[st.id] || 0) + (b2 - m.since); any = true; }
+      }
+      Object.keys(mapOf(m, "meals")).forEach(function (k) { if (m.meals[k] && m.meals[k] >= cs) { meals.push(k); any = true; } });
+      var bath = !!m.bath && (!m.bathAt || m.bathAt >= cs);
+      if (bath) any = true;
+      mons.push({ id: id, name: m.name, type: typeOf(m), stay: stay, took: took, meals: meals, bath: bath });
+    });
+    return any ? { key: dayKey(b2 - 1), at: b2, generatedAt: now, monitors: mons, stations: names } : null;
+  }
+  function checkCycle() {
+    if (resetting || !store || !(loadedMon && loadedCfg && loadedRep)) return;
+    var b2 = lastBoundary(2), b7 = lastBoundary(7), now = Date.now(), key = dayKey(b2 - 1);
+    var rel = [], clr = [];
+    Object.keys(monitors).forEach(function (id) {
+      var m = monitors[id];
+      if (m.loc && m.loc !== "livre" && (m.since || 0) < b2) rel.push(id);
+      var old = false;
+      Object.keys(mapOf(m, "meals")).forEach(function (k) { if (m.meals[k] && m.meals[k] < b7) old = true; });
+      Object.keys(mapOf(m, "took")).forEach(function (k) { if (m.took[k] && m.took[k].at < b7) old = true; });
+      Object.keys(mapOf(m, "stay")).forEach(function (k) { if (m.stay[k] && m.stay[k].at < b7) old = true; });
+      if (m.bath && m.bathAt && m.bathAt < b7) old = true;
+      if (old) clr.push(id);
+    });
+    var needRep = !reports[key] && now >= b2;
+    if (!rel.length && !clr.length && !needRep) return;
+    resetting = true;
+    var mine = store;
+    mine.lock(function () {
+      var chain = Promise.resolve();
+      if (needRep) {
+        chain = chain.then(function () { return mine.hasReport(key); }).then(function (has) {
+          if (has) return;
+          var rep = buildReport(now, b2);
+          if (rep) return mine.saveReport(key, rep).then(function () { return mine.log({ at: b2, mid: "", name: "Relatório das 02:00", text: "relatório do dia " + fmtDay(key) + " salvo no Calendário" }); });
+        });
+      }
+      rel.forEach(function (id) {
+        chain = chain.then(function () {
+          var m = monitors[id]; if (!m) return;
+          var patch = { loc: "livre", since: now, extra: false };
+          var sp = stintPatch(m, now, b2); if (sp) patch.stay = sp.stay;
+          var pp = pausePatch(m, now, b2); if (pp) patch.took = pp.took;
+          return Promise.all([mine.write(id, patch), mine.log({ at: now, mid: id, name: m.name, text: "saiu da escala no reinício automático das 02:00" })]);
+        });
+      });
+      if (rel.length) chain = chain.then(function () { return mine.log({ at: now, mid: "", name: "Reinício das 02:00", text: rel.length + " monitor(es) removidos das escalas" }); });
+      clr.forEach(function (id) {
+        chain = chain.then(function () {
+          var m = monitors[id] || {}, mm = {}, tt = {}, ss = {};
+          Object.keys(mapOf(m, "meals")).forEach(function (k) { if (m.meals[k] && m.meals[k] < b7) mm[k] = null; });
+          Object.keys(mapOf(m, "took")).forEach(function (k) { if (m.took[k] && m.took[k].at < b7) tt[k] = null; });
+          Object.keys(mapOf(m, "stay")).forEach(function (k) { if (m.stay[k] && m.stay[k].at < b7) ss[k] = null; });
+          var patch = { meals: mm, took: tt, stay: ss };
+          if (m.bath && m.bathAt && m.bathAt < b7) { patch.bath = false; patch.bathAt = null; }
+          return mine.write(id, patch);
+        });
+      });
+      if (clr.length) chain = chain.then(function () { return mine.log({ at: now, mid: "", name: "Novo ciclo das 07:00", text: "refeições, banho e tempos limpos para o novo dia" }); });
+      return chain;
+    }).then(saved).catch(fail).then(function () { resetting = false; });
+  }
+
+  /* ================= Renderização: quadros ================= */
+  function sortedMonitors() {
+    return Object.keys(monitors).map(function (id) { return Object.assign({ id: id }, monitors[id]); })
+      .sort(function (a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"); });
+  }
+  function pillHtml(s, st) { return '<span class="pill" data-pill><span>' + pillText(s, st) + "</span></span>"; }
+  function tags(m) {
+    var t = typeOf(m);
+    return (t === "galera" ? '<span class="tag">Galera</span>' : t === "acompanhante" ? '<span class="tag">Acomp.</span>' : "") + (m.extra ? '<span class="tag">Extra</span>' : "");
+  }
+  var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+  function cardHtml(m, now) {
+    var st = stationById(m.loc || "livre"), s = statusFor(st, m.since, now), free = s === "idle", op = !!openSet[m.id];
+    var done = mealStations().filter(function (x) { return mealTs(m, x.id); }).length;
+    var meta = "<span>Refeições " + done + "/" + mealStations().length + "</span><span>Banho " + (bathOn(m) ? "✓" : "pendente") + "</span>";
+    if (free) meta = (typeOf(m) === "monitor" ? "<span>Sem escala agora</span>" : "<span>Com os hóspedes, sem cronômetro</span>") + meta;
+    else meta = "<span>Entrou às " + fmtClock(m.since) + "</span>" + meta;
+    var acts = "";
+    if (!free) {
+      if (st.kind === "meal" || st.kind === "bath") acts = '<button class="btn primary" data-action="back" data-id="' + esc(m.id) + '">Voltou do ' + esc(st.name.toLowerCase()) + "</button>";
+      else acts = '<button class="btn" data-action="restart" data-id="' + esc(m.id) + '" title="Zerar o tempo e continuar nesta escala">Zerar tempo</button><button class="btn" data-action="back" data-id="' + esc(m.id) + '">Tirar da escala</button>';
+    }
+    return '<article class="mcard s-' + s + '" data-card data-mid="' + esc(m.id) + '" data-since="' + (free ? "" : m.since) + '">' +
+      '<div class="mrow"><span class="mname">' + esc(m.name) + tags(m) + "</span>" +
+      (free ? "" : '<span class="timer" data-timer>' + fmtElapsed(now - m.since) + "</span>") + pillHtml(s, st) +
+      '<button class="chev" data-action="toggle" data-id="' + esc(m.id) + '" aria-expanded="' + op + '" aria-label="Mais opções de ' + esc(m.name) + '">' + CHEV + "</button></div>" +
+      '<div class="mdetail"' + (op ? "" : " hidden") + '><div class="mmeta">' + meta + "</div>" + (acts ? '<div class="mact">' + acts + "</div>" : "") + "</div></article>";
+  }
+  function optionsFor(stId, list) {
+    return list.filter(function (m) { return stationById(m.loc || "livre").id !== stId; }).map(function (m) {
+      var at = stationById(m.loc || "livre");
+      return '<option value="' + esc(m.id) + '">' + esc(m.name) + (typeOf(m) === "monitor" ? "" : " · " + TYPE_LABEL[typeOf(m)].toLowerCase()) + (at.kind === "free" ? "" : " (em " + esc(at.name) + ")") + "</option>";
+    }).join("");
+  }
+  function stationBox(st, list, now) {
+    var here = list.filter(function (m) { return stationById(m.loc || "livre").id === st.id; });
+    here.sort(function (a, b) { return (!!a.extra - !!b.extra) || ((a.since || 0) - (b.since || 0)); });
+    var opts = optionsFor(st.id, list);
+    var label = st.kind === "meal" ? "Refeição" : st.kind === "bath" ? "Banho" : st.night ? "Posto da noite" : "Posto";
+    var h = '<section class="station"><div class="station-head"><div><h2>' + esc(st.name) + "</h2><small>" + label + '</small></div><span class="station-count">' + here.length + "</span></div>";
+    h += '<div class="stack">' + (here.length ? here.map(function (m) { return cardHtml(m, now); }).join("") : '<div class="empty-slot">Ninguém aqui</div>') + "</div>";
+    if (opts) {
+      if (st.kind === "post") {
+        h += '<select class="addsel" data-add="' + esc(st.id) + '" data-mode="main" aria-label="Colocar monitor em ' + esc(st.name) + '"><option value="">+ Colocar monitor (substitui)</option>' + opts + "</select>";
+        h += '<select class="addsel extra" data-add="' + esc(st.id) + '" data-mode="extra" aria-label="Monitor extra em ' + esc(st.name) + '"><option value="">+ Monitor extra</option>' + opts + "</select>";
+      } else {
+        h += '<select class="addsel" data-add="' + esc(st.id) + '" data-mode="main" aria-label="Adicionar monitor em ' + esc(st.name) + '"><option value="">+ Adicionar monitor</option>' + opts + "</select>";
+      }
+    }
+    return h + "</section>";
+  }
+  function freeBox(list, now) {
+    var here = list.filter(function (m) { return typeOf(m) === "monitor" && stationById(m.loc || "livre").kind === "free"; });
+    return '<section class="station"><div class="station-head"><div><h2>Sem escala</h2><small>Disponíveis</small></div><span class="station-count">' + here.length + "</span></div>" +
+      '<div class="stack">' + (here.length ? here.map(function (m) { return cardHtml(m, now); }).join("") : '<div class="empty-slot">Ninguém disponível</div>') + "</div></section>";
+  }
+  function emptyHtml() {
+    return '<div class="emptystate"><h2>Nenhum monitor cadastrado</h2><p>Cadastre a equipe em Ajustes. Depois, em cada escala, use o menu para colocar o monitor e o cronômetro começa em verde.</p>' +
+      '<div class="inline"><button class="btn primary" data-action="gotoRoster">Cadastrar monitores</button><button class="btn" data-action="examples">Carregar exemplos</button></div></div>';
+  }
+  function boardInto(host, sts, withFree) {
+    var list = sortedMonitors(), now = Date.now();
+    if (!list.length) { host.innerHTML = emptyHtml(); return; }
+    host.innerHTML = '<div class="board">' + sts.map(function (st) { return stationBox(st, list, now); }).join("") + (withFree ? freeBox(list, now) : "") + "</div>";
+  }
+  function renderBoards() {
+    var a = document.activeElement;
+    if (a && a.classList && a.classList.contains("addsel")) return;
+    boardInto($("boardDia"), dayPosts(), true);
+    boardInto($("boardNoite"), nightPosts(), true);
+    boardInto($("boardMeal"), pauseStations(), false);
+    $("nightLead").textContent = "Rotação da noite: laranja depois de " + mins("nwarn", 60) + " min e vermelho depois de " + Math.max(mins("nwarn", 60), mins("ncrit", 75)) + " min.";
+    $("mealLead").textContent = "O cronômetro mostra quanto tempo cada um está demorando. Laranja depois de " + mins("mwarn", 50) + " min. Abra a seta do monitor e toque em \"Voltou\" quando ele retornar.";
+  }
+
+  function renderChecklist() {
+    var now = Date.now(), list = sortedMonitors(), ms = mealStations();
+    var tiles = ms.map(function (st) {
+      var n = list.filter(function (m) { return mealTs(m, st.id); }).length;
+      return { key: "meal:" + st.id, label: st.name, falta: list.length - n, ok: n };
+    });
+    var nb = list.filter(bathOn).length;
+    tiles.push({ key: "bath", label: "Banho", falta: list.length - nb, ok: nb });
+    $("sumrow").innerHTML = tiles.map(function (t) {
+      return '<button class="sum" data-filter="' + esc(t.key) + '" aria-pressed="' + (filter === t.key) + '"><span>' + esc(t.label) + "</span><b>" + t.falta + "</b><small>faltam · " + t.ok + " já fizeram</small></button>";
+    }).join("");
+    $("filterAll").setAttribute("aria-pressed", filter === "all" ? "true" : "false");
+    var shown = list.filter(function (m) {
+      if (filter === "bath") return !bathOn(m);
+      if (filter.indexOf("meal:") === 0) return !mealTs(m, filter.slice(5));
+      return true;
+    });
+    if (!shown.length) {
+      $("rows").innerHTML = '<div class="emptystate"><h2>' + (list.length ? "Ninguém falta neste item" : "Nenhum monitor cadastrado") + "</h2><p>" +
+        (list.length ? "Todos já fizeram. Toque em outro quadro para filtrar." : "Cadastre a equipe em Ajustes.") + "</p></div>";
+      return;
+    }
+    $("rows").innerHTML = shown.map(function (m) {
+      var st = stationById(m.loc || "livre"), s = statusFor(st, m.since, now), free = s === "idle";
+      var togs = ms.map(function (x) {
+        var at = mealTs(m, x.id);
+        return '<button class="tog' + (at ? " done" : "") + '" data-action="toggleMeal" data-key="' + esc(x.id) + '" data-id="' + esc(m.id) + '" aria-pressed="' + (!!at) + '">' +
+          (at ? "✓ " : "") + esc(x.name) + "<small>" + (at ? "às " + fmtClock(at) : "pendente") + "</small></button>";
+      }).join("") +
+        '<button class="tog' + (bathOn(m) ? " done" : "") + '" data-action="toggleBath" data-id="' + esc(m.id) + '" aria-pressed="' + bathOn(m) + '">' +
+        (bathOn(m) ? "✓ " : "") + "Banho<small>" + (bathOn(m) && m.bathAt ? "às " + fmtClock(m.bathAt) : "pendente") + "</small></button>";
+      return '<div class="row" data-card data-mid="' + esc(m.id) + '" data-since="' + (free ? "" : m.since) + '"><div class="row-top"><span class="mname">' + esc(m.name) + tags(m) + "</span>" +
+        '<span class="whereinfo s-' + s + '" data-whereinfo><span>' + esc(st.name) + "</span>" +
+        (free ? "" : '<span class="t" data-timer>' + fmtElapsed(now - m.since) + "</span>") + pillHtml(s, st) + "</span></div>" +
+        '<div class="togs">' + togs + "</div></div>";
+    }).join("");
+  }
+
+  function renderGroup(hostId, type, noun) {
+    var now = Date.now(), list = sortedMonitors().filter(function (m) { return typeOf(m) === type; });
+    var host = $(hostId);
+    if (!list.length) { host.innerHTML = '<div class="emptystate"><h2>Nenhum ' + noun + ' cadastrado</h2><p>Adicione os nomes acima. Eles ficam fixos nesta aba e aparecem nos menus de todas as escalas.</p></div>'; return; }
+    host.innerHTML = '<div class="board">' + list.map(function (m) { return '<div class="station" style="padding:8px">' + cardHtml(m, now) + "</div>"; }).join("") + "</div>";
+  }
+  function renderGalera() { renderGroup("acompHost", "acompanhante", "acompanhante"); renderGroup("galeraHost", "galera", "monitor galera"); }
+
+  /* ================= Painel: pizza, perfis, calendário ================= */
+  function donut(items, centerTop, centerBot) {
+    var total = items.reduce(function (a, b) { return a + b.value; }, 0), acc = 0, c = "";
+    items.forEach(function (it) {
+      var pct = it.value / total * 100;
+      c += '<circle r="15.9155" cx="21" cy="21" fill="transparent" stroke="' + it.color + '" stroke-width="7" stroke-dasharray="' + pct.toFixed(3) + " " + (100 - pct).toFixed(3) + '" stroke-dashoffset="' + (25 - acc).toFixed(3) + '"></circle>';
+      acc += pct;
+    });
+    return '<svg viewBox="0 0 42 42" role="img" aria-label="Gráfico de pizza, total ' + esc(centerTop) + '"><circle r="15.9155" cx="21" cy="21" fill="transparent" stroke="#f1eedd" stroke-width="7"></circle>' + c +
+      '<text x="21" y="21.2" text-anchor="middle" font-size="5" font-weight="700">' + esc(centerTop) + '</text><text x="21" y="26.4" text-anchor="middle" font-size="2.7" fill="#6b6444" style="fill:#6b6444">' + esc(centerBot) + "</text></svg>";
+  }
+  function pieHtml(title, rows, unit) {
+    rows = rows.filter(function (r) { return r.value > 0; }).sort(function (a, b) { return b.value - a.value; });
+    if (!rows.length) return '<div class="pie"><h3>' + esc(title) + '</h3><div class="empty-slot">Sem tempo registrado ainda.</div></div>';
+    var top = rows.slice(0, 8), rest = rows.slice(8);
+    if (rest.length) top.push({ label: "Outros (" + rest.length + ")", value: rest.reduce(function (a, b) { return a + b.value; }, 0), other: true });
+    var total = top.reduce(function (a, b) { return a + b.value; }, 0);
+    top.forEach(function (r, i) { r.color = r.other ? OTHER_COLOR : PAL[i % PAL.length]; });
+    return '<div class="pie"><h3>' + esc(title) + '</h3><div class="pie-body">' + donut(top, fmtDur(total), unit || "no total") +
+      '<ul class="legend">' + top.map(function (r) { return '<li><i style="background:' + r.color + '"></i><span>' + esc(r.label) + "</span><b>" + fmtDur(r.value) + " · " + Math.round(r.value / total * 100) + "%</b></li>"; }).join("") + "</ul></div></div>";
+  }
+  function liveData(now) {
+    var mons = [], names = {};
+    allStations().forEach(function (s) { names[s.id] = s.name; });
+    sortedMonitors().forEach(function (m) {
+      var stay = {}, took = {}, meals = [], st = stationById(m.loc || "livre");
+      Object.keys(mapOf(m, "stay")).forEach(function (k) { var v = stayMs(m, k); if (v > 0) stay[k] = v; });
+      Object.keys(mapOf(m, "took")).forEach(function (k) { var e = tookEntry(m, k); if (e && e.ms > 0) took[k] = e.ms; });
+      if (st.kind === "post") stay[st.id] = (stay[st.id] || 0) + Math.max(0, now - m.since);
+      if (st.kind === "meal" || st.kind === "bath") took[st.id] = (took[st.id] || 0) + Math.max(0, now - m.since);
+      stations().forEach(function (s) { if (s.kind === "meal" && mealTs(m, s.id)) meals.push(s.id); });
+      mons.push({ id: m.id, name: m.name, type: typeOf(m), stay: stay, took: took, meals: meals, bath: bathOn(m) });
+    });
+    return { mons: mons, names: names };
+  }
+  function dataFor(day, now) {
+    if (day === todayKey()) return liveData(now);
+    var r = reports[day]; if (!r) return null;
+    return { mons: r.monitors || [], names: r.stations || {} };
+  }
+  function sum(o) { return Object.keys(o || {}).reduce(function (a, k) { return a + (o[k] || 0); }, 0); }
+  function piesFor(d, withPause) {
+    var perMon = d.mons.map(function (m) { return { label: m.name, value: sum(m.stay) }; });
+    var perSt = {};
+    d.mons.forEach(function (m) { Object.keys(m.stay || {}).forEach(function (k) { perSt[k] = (perSt[k] || 0) + m.stay[k]; }); });
+    var stRows = Object.keys(perSt).map(function (k) { return { label: d.names[k] || k, value: perSt[k] }; });
+    var h = pieHtml("Tempo em escala, por monitor", perMon, "em escala") + pieHtml("Tempo em escala, por escala", stRows, "em escala");
+    if (withPause) h += pieHtml("Tempo em refeição e banho, por monitor", d.mons.map(function (m) { return { label: m.name, value: sum(m.took) }; }), "em pausa");
+    return h;
+  }
+  function reportTable(d) {
+    var rows = d.mons.slice().sort(function (a, b) { return sum(b.stay) - sum(a.stay); }).map(function (m) {
+      var longest = 0, ln = ""; Object.keys(m.took || {}).forEach(function (k) { if (m.took[k] > longest) { longest = m.took[k]; ln = d.names[k] || k; } });
+      return "<tr><td>" + esc(m.name) + "</td><td class='n'>" + fmtDur(sum(m.stay)) + "</td><td class='n'>" + (m.meals || []).length + "</td><td>" + (m.bath ? "sim" : "não") + "</td><td class='n'>" + (longest ? fmtDur(longest) + " (" + esc(ln) + ")" : "—") + "</td></tr>";
+    }).join("");
+    return '<div class="tablewrap"><table class="rep"><thead><tr><th>Monitor</th><th>Tempo em escala</th><th>Refeições</th><th>Banho</th><th>Maior pausa</th></tr></thead><tbody>' + rows + "</tbody></table></div>";
+  }
+  function attention(now) {
+    var items = [];
+    sortedMonitors().forEach(function (m) {
+      var st = stationById(m.loc || "livre"), s = statusFor(st, m.since, now);
+      if (s === "warn" || s === "crit") items.push({ s: s, t: esc(m.name) + " · " + esc(st.name) + " · " + fmtMin(now - m.since), ms: now - m.since });
+    });
+    items.sort(function (a, b) { return b.ms - a.ms; });
+    return items.length ? '<div class="attn">' + items.map(function (i) { return '<span class="chip ' + i.s + '"><span class="dot"></span>' + i.t + "</span>"; }).join("") + "</div>"
+      : '<p class="lead">Ninguém passou do tempo agora.</p>';
+  }
+
+  function dayItems(key) {
+    if (key === todayKey()) return logs.filter(function (e) { return dayKey(e.at) === key; });
+    if (dayCache[key]) return dayCache[key];
+    if (store && !dayCache["loading:" + key]) {
+      dayCache["loading:" + key] = true;
+      var s = dayStart(key);
+      store.dayLogs(s, s + 24 * HOUR).then(function (items) { dayCache[key] = items; if (currentTab === "painel") renderPainel(); }).catch(function () { dayCache[key] = []; });
+    }
+    return null;
+  }
+  function logLines(items, withName) {
+    if (!items) return '<div class="empty-slot">Carregando…</div>';
+    if (!items.length) return '<div class="empty-slot">Sem movimentações neste dia.</div>';
+    return items.slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 300).map(function (e) {
+      return '<div class="logline"><time>' + fmtClock(e.at) + "</time><span>" + (withName ? "<strong>" + esc(e.name) + "</strong> " : "") + esc(e.text) + "</span></div>";
+    }).join("");
+  }
+
+  function segHtml() {
+    return '<div class="seg" role="group" aria-label="Painel">' + [["graficos", "Gráficos"], ["perfis", "Perfis"], ["calendario", "Calendário"]].map(function (x) {
+      return '<button data-pview="' + x[0] + '" aria-pressed="' + (pv === x[0]) + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
+  }
+  function dayNav() {
+    var k = curDay();
+    return '<div class="daynav"><button class="btn" data-action="dayPrev" aria-label="Dia anterior">◀</button><strong>' + fmtDay(k) + (k === todayKey() ? " (hoje)" : "") + '</strong><button class="btn" data-action="dayNext" aria-label="Próximo dia">▶</button>' +
+      (k !== todayKey() ? '<button class="btn" data-action="dayToday">Voltar para hoje</button>' : "") + "</div>";
+  }
+  function shiftDay(delta) {
+    var s = dayStart(curDay()) + delta * 24 * HOUR + 3 * HOUR, k = dayKey(s);
+    if (k > todayKey()) k = todayKey();
+    selDay = k === todayKey() ? null : k; calM = null;
+  }
+
+  function viewGraficos(now) {
+    var day = curDay(), live = day === todayKey(), h = dayNav();
+    var d = dataFor(day, now);
+    if (live) {
+      h += '<h2 class="sech">Atenção agora</h2>' + attention(now);
+      h += '<h2 class="sech">Tempo de cada um em escala hoje</h2><div class="pies">' + piesFor(d, false) + "</div>";
+      var hr = new Date().getHours(), rk = dayKey(lastBoundary(2) - 1), rep = reports[rk];
+      if (hr >= 2 && hr < 7) {
+        h += '<div class="reportbox"><h2 class="sech">Relatório do dia ' + fmtDay(rk) + "</h2>";
+        if (rep) {
+          var rd = { mons: rep.monitors || [], names: rep.stations || {} };
+          h += '<p class="lead">Gerado às 02:00 e salvo no Calendário.</p><div class="pies">' + piesFor(rd, true) + "</div>" + reportTable(rd);
+        } else h += '<p class="lead">O relatório será salvo assim que um aparelho com o app aberto fechar o ciclo das 02:00.</p>';
+        h += "</div>";
+      } else {
+        h += '<p class="lead">O relatório completo, com refeição, banho e tempo por escala, aparece aqui às 02:00 e fica salvo no Calendário.</p>';
+      }
+    } else {
+      if (!d) h += '<div class="emptystate"><h2>Sem relatório salvo para este dia</h2><p>Os relatórios são salvos às 02:00, quando o app está aberto. Escolha outro dia no Calendário.</p></div>';
+      else h += '<h2 class="sech">Relatório do dia ' + fmtDay(day) + '</h2><div class="pies">' + piesFor(d, true) + "</div>" + reportTable(d);
+    }
+    return h;
+  }
+  function profileCard(m, now, d) {
+    var st = stationById(m.loc || "livre"), s = statusFor(st, m.since, now);
+    var dm = d ? d.mons.filter(function (x) { return x.id === m.id; })[0] : null;
+    return '<div class="prof"><div><span class="mname">' + esc(m.name) + tags(m) + "</span><br><small>" + TYPE_LABEL[typeOf(m)] + "</small></div>" +
+      '<span class="whereinfo s-' + s + '"><span>' + esc(st.name) + "</span>" + (s === "idle" ? "" : '<span class="t">' + fmtElapsed(now - m.since) + "</span>") + "</span>" +
+      "<small>Tempo em escala no dia: <b>" + (dm ? fmtDur(sum(dm.stay)) : "—") + "</b></small>" +
+      '<div class="mact"><button class="btn primary" data-action="openProf" data-tab2="hist" data-id="' + esc(m.id) + '">Abrir histórico</button><button class="btn" data-action="openProf" data-tab2="graf" data-id="' + esc(m.id) + '">Abrir gráfico</button></div></div>';
+  }
+  function viewPerfis(now) {
+    var day = curDay(), d = dataFor(day, now), list = sortedMonitors();
+    if (prof) {
+      var m = monitors[prof.id];
+      if (!m) { prof = null; } else {
+        var mm = Object.assign({ id: prof.id }, m);
+        var h = '<button class="btn" data-action="closeProf">← Todos os perfis</button><h2 class="sech" style="margin-top:14px">' + esc(m.name) + " " + tags(mm) + '</h2><p class="lead">' + TYPE_LABEL[typeOf(m)] + "</p>" + dayNav();
+        h += '<div class="seg"><button data-action="profTab" data-tab2="hist" aria-pressed="' + (prof.tab === "hist") + '">Histórico</button><button data-action="profTab" data-tab2="graf" aria-pressed="' + (prof.tab === "graf") + '">Gráfico do monitor</button></div>';
+        if (prof.tab === "hist") {
+          var items = dayItems(day); if (items) items = items.filter(function (e) { return e.mid === prof.id; });
+          h += '<div class="box flat">' + logLines(items, false) + "</div>";
+        } else {
+          var dm = d ? d.mons.filter(function (x) { return x.id === prof.id; })[0] : null;
+          if (!dm) h += '<div class="emptystate"><h2>Sem dados salvos para este dia</h2><p>O gráfico do monitor usa os tempos do dia. Dias passados dependem do relatório das 02:00.</p></div>';
+          else {
+            var rows = Object.keys(dm.stay || {}).map(function (k) { return { label: d.names[k] || k, value: dm.stay[k] }; });
+            h += '<div class="pies">' + pieHtml("Tempo em cada escala", rows, "em escala") + '<div class="pie"><h3>Refeição e banho</h3>';
+            var tk = Object.keys(dm.took || {});
+            h += (tk.length ? tk.map(function (k) { return '<div class="durrow"><span>' + esc(d.names[k] || k) + "</span><b>" + fmtDur(dm.took[k]) + "</b></div>"; }).join("") : '<div class="empty-slot">Nenhuma pausa registrada.</div>');
+            h += '<div class="durrow"><span>Refeições feitas</span><b>' + (dm.meals || []).length + "</b></div><div class=\"durrow\"><span>Banho</span><b>" + (dm.bath ? "feito" : "pendente") + "</b></div></div></div>";
+          }
+        }
+        return h;
+      }
+    }
+    if (!list.length) return '<div class="emptystate"><h2>Nenhum monitor cadastrado</h2><p>Cadastre a equipe em Ajustes para criar os perfis.</p></div>';
+    return dayNav() + '<div class="profgrid">' + list.map(function (m) { return profileCard(m, now, d); }).join("") + "</div>";
+  }
+  function viewCalendario(now) {
+    var day = curDay();
+    if (!calM) { var a = day.split("-"); calM = { y: +a[0], m: +a[1] - 1 }; }
+    var first = new Date(calM.y, calM.m, 1), dim = new Date(calM.y, calM.m + 1, 0).getDate(), lead = first.getDay();
+    var cells = "";
+    ["D", "S", "T", "Q", "Q", "S", "S"].forEach(function (x) { cells += '<div class="dow">' + x + "</div>"; });
+    for (var i = 0; i < lead; i++) cells += '<button class="day out" tabindex="-1" aria-hidden="true"></button>';
+    for (var n = 1; n <= dim; n++) {
+      var k = calM.y + "-" + p2(calM.m + 1) + "-" + p2(n), has = !!reports[k] || k === todayKey();
+      cells += '<button class="day' + (has ? " has" : "") + (k === todayKey() ? " today" : "") + (k === day ? " sel" : "") + '" data-day="' + k + '" aria-label="' + fmtDay(k) + (has ? ", com dados" : "") + '">' + n + "</button>";
+    }
+    var title = first.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    var h = '<div class="cal"><div class="calhead"><button class="btn" data-action="calPrev" aria-label="Mês anterior">◀</button><strong>' + esc(title) + '</strong><button class="btn" data-action="calNext" aria-label="Próximo mês">▶</button></div><div class="calgrid">' + cells + "</div>" +
+      '<p class="lead" style="margin:10px 0 0">Cada dia vai das 07:00 às 07:00. Os dias com ponto têm dados salvos.</p></div>';
+    h += '<h2 class="sech" style="margin-top:20px">Dia ' + fmtDay(day) + (day === todayKey() ? " (hoje)" : "") + "</h2>";
+    var d = dataFor(day, now);
+    if (d) {
+      var tot = d.mons.reduce(function (a, m) { return a + sum(m.stay); }, 0), meals = d.mons.reduce(function (a, m) { return a + (m.meals || []).length; }, 0), baths = d.mons.filter(function (m) { return m.bath; }).length;
+      h += '<div class="stats sumrow"><div class="sum"><b>' + d.mons.length + "</b><span>monitores</span></div><div class=\"sum\"><b>" + fmtDur(tot) + "</b><span>tempo total em escala</span></div><div class=\"sum\"><b>" + meals + "</b><span>refeições feitas</span></div><div class=\"sum\"><b>" + baths + "</b><span>banhos feitos</span></div></div>";
+      h += '<div class="mact" style="margin-bottom:14px"><button class="btn primary" data-action="verGraficos">Ver gráficos do dia</button></div>';
+    } else h += '<p class="lead">Sem relatório salvo para este dia.</p>';
+    h += '<h2 class="sech">Movimentações do dia</h2><div class="box flat">' + logLines(dayItems(day), true) + "</div>";
+    return h;
+  }
+  function renderPainel() {
+    var now = Date.now(), host = $("chartHost");
+    var h = segHtml() + (pv === "graficos" ? viewGraficos(now) : pv === "perfis" ? viewPerfis(now) : viewCalendario(now));
+    host.innerHTML = h;
+  }
+
+  /* ================= Ajustes ================= */
+  function renderRoster() {
+    var list = sortedMonitors(), hasEx = list.some(function (m) { return m.example; });
+    $("roster").innerHTML = (list.length ? "" : '<div class="empty-slot">Nenhum monitor cadastrado ainda.</div>') +
+      list.map(function (m) {
+        if (editing && editing.t === "m" && editing.id === m.id) {
+          return '<form class="item editform" data-editform="m" data-id="' + esc(m.id) + '"><input id="editName" type="text" maxlength="60" value="' + esc(m.name) + '" aria-label="Nome do monitor">' +
+            '<select id="editType" aria-label="Tipo">' + ["monitor", "acompanhante", "galera"].map(function (t) { return '<option value="' + t + '"' + (typeOf(m) === t ? " selected" : "") + ">" + TYPE_LABEL[t] + "</option>"; }).join("") + "</select>" +
+            '<span class="acts"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" data-action="editCancel">Cancelar</button></span></form>';
+        }
+        return '<div class="item"><span>' + esc(m.name) + "<small>" + TYPE_LABEL[typeOf(m)] + (m.example ? " · exemplo" : "") + '</small></span><span class="acts">' +
+          '<button class="btn" data-action="editMonitor" data-id="' + esc(m.id) + '">Editar</button>' +
+          '<button class="btn danger" data-action="removeMonitor" data-id="' + esc(m.id) + '">Remover</button></span></div>';
+      }).join("") + (hasEx ? '<div><button class="btn" data-action="removeExamples">Remover todos os exemplos</button></div>' : "");
+  }
+  function renderStationList() {
+    var KL = { post: "Posto", meal: "Refeição", bath: "Banho" };
+    $("stationList").innerHTML = stations().map(function (s) {
+      if (editing && editing.t === "s" && editing.id === s.id) {
+        var cur = s.night ? "night" : s.kind;
+        return '<form class="item editform" data-editform="s" data-id="' + esc(s.id) + '"><input id="editStName" type="text" maxlength="60" value="' + esc(s.name) + '" aria-label="Nome da escala">' +
+          '<select id="editStKind" aria-label="Tipo da escala">' + [["post", "Posto de dia"], ["night", "Posto da noite"], ["meal", "Refeição"], ["bath", "Banho"]].map(function (o) {
+            return '<option value="' + o[0] + '"' + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>";
+          }).join("") + '</select><span class="acts"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" data-action="editCancel">Cancelar</button></span></form>';
+      }
+      return '<div class="item"><span>' + esc(s.name) + "<small>" + (s.night ? "Posto da noite" : KL[s.kind]) + '</small></span><span class="acts">' +
+        '<button class="btn" data-action="editStation" data-id="' + esc(s.id) + '">Editar</button>' +
+        '<button class="btn danger" data-action="removeStation" data-id="' + esc(s.id) + '">Remover</button></span></div>';
+    }).join("");
+  }
+  function destChecks(sel) {
+    var ids = Object.keys(destinos).sort(function (a, b) { return String(destinos[a].name).localeCompare(String(destinos[b].name), "pt-BR"); });
+    return '<label><input type="checkbox" data-dall' + (sel.indexOf("all") >= 0 ? " checked" : "") + "> Todos os destinos</label>" +
+      ids.map(function (id) { return '<label><input type="checkbox" data-dsel value="' + esc(id) + '"' + (sel.indexOf(id) >= 0 ? " checked" : "") + "> " + esc(destinos[id].name) + "</label>"; }).join("");
+  }
+  function renderAccount() {
+    renderHeader();
+    if (!isAdmin()) return;
+    if (!(editing && editing.t === "d")) {
+      $("destList").innerHTML = Object.keys(destinos).sort(function (a, b) { return String(destinos[a].name).localeCompare(String(destinos[b].name), "pt-BR"); }).map(function (id) {
+        if (editing && editing.t === "d" && editing.id === id) return "";
+        return '<div class="item"><span>' + esc(destinos[id].name) + (session && session.dest === id ? "<small>aberto agora</small>" : "") + '</span><span class="acts">' +
+          '<button class="btn" data-action="editDest" data-id="' + esc(id) + '">Editar</button>' +
+          '<button class="btn danger" data-action="delDest" data-id="' + esc(id) + '">Apagar destino</button></span></div>';
+      }).join("");
+    }
+    if (!(editing && editing.t === "u")) {
+      $("userList").innerHTML = sortedUsers().map(function (u) {
+        var dl = u.admin ? "todos os destinos" : (Array.isArray(u.dest) && u.dest.indexOf("all") >= 0 ? "todos os destinos" : (u.dest || []).filter(function (id) { return destinos[id]; }).map(function (id) { return destinos[id].name; }).join(", ") || "nenhum destino");
+        return '<div class="item"><span>' + esc(u.name) + "<small>" + (u.admin ? "Administrador" : "Usuário") + " · " + esc(dl) + '</small></span><span class="acts">' +
+          '<button class="btn" data-action="editUser" data-id="' + esc(u.id) + '">Editar</button>' +
+          '<button class="btn danger" data-action="removeUser" data-id="' + esc(u.id) + '">Remover</button></span></div>';
+      }).join("");
+    }
+    if (!(document.activeElement && $("uDests").contains(document.activeElement))) $("uDests").innerHTML = destChecks(["all"]);
+  }
+  function renderEditD() {
+    var id = editing.id, d = destinos[id]; if (!d) return;
+    var html = '<form class="item editform" data-editform="d" data-id="' + esc(id) + '"><input id="editDName" type="text" maxlength="60" value="' + esc(d.name) + '" aria-label="Nome do destino"><span class="acts"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" data-action="editCancel">Cancelar</button></span></form>';
+    $("destList").innerHTML = html;
+    var i = $("editDName"); if (i) { i.focus(); i.select(); }
+  }
+  function renderEditU() {
+    var u = users[editing.id]; if (!u) return;
+    var sel = Array.isArray(u.dest) ? u.dest : [];
+    $("userList").innerHTML = '<form class="item editform" data-editform="u" data-id="' + esc(editing.id) + '"><input id="editUName" type="text" maxlength="60" value="' + esc(u.name) + '" aria-label="Nome do usuário">' +
+      '<input id="editUPw" type="password" placeholder="Nova senha (opcional)" autocomplete="new-password" aria-label="Nova senha">' +
+      '<div class="checks"><label><input type="checkbox" id="editUAdmin"' + (u.admin ? " checked" : "") + "> Administrador</label></div><div class=\"checks\" id=\"editUDests\">" + destChecks(sel) + '</div>' +
+      '<span class="acts"><button class="btn primary" type="submit">Salvar</button><button class="btn" type="button" data-action="editCancel">Cancelar</button></span></form>';
+    var i = $("editUName"); if (i) { i.focus(); i.select(); }
+  }
+  function readDests(container) {
+    var all = container.querySelector("[data-dall]").checked, out = [];
+    if (all) return ["all"];
+    Array.prototype.forEach.call(container.querySelectorAll("[data-dsel]"), function (c) { if (c.checked) out.push(c.value); });
+    return out;
+  }
+
+  /* ================= Modal de apagar destino (dupla confirmação) ================= */
+  function renderModal() {
+    var el = $("modal"), card = $("modalCard");
+    if (!delState) { el.hidden = true; return; }
+    var d = destinos[delState.id]; if (!d) { delState = null; el.hidden = true; return; }
+    var h;
+    if (delState.step === 1) {
+      h = "<h2>Apagar o destino \"" + esc(d.name) + "\"?</h2>" +
+        '<div class="warnbox">Isso apaga para sempre a equipe, as escalas, o histórico e os relatórios deste destino. Quem estiver com ele aberto será desconectado. Não dá para desfazer.</div>' +
+        '<label class="checks"><input type="checkbox" id="delCheck"' + (delState.checked ? " checked" : "") + "> Entendo que esta ação é definitiva.</label>" +
+        '<div class="inline"><button class="btn danger" data-action="delContinue"' + (delState.checked ? "" : " disabled") + ' id="delContinue">Continuar</button><button class="btn" data-action="delCancel">Cancelar</button></div>';
+    } else {
+      h = "<h2>Segunda confirmação</h2><p>Digite o nome do destino e a sua senha para apagar.</p>" +
+        '<form data-delform="1"><div class="field"><label for="delName">Nome do destino: <b>' + esc(d.name) + '</b></label><input id="delName" type="text" autocomplete="off"></div>' +
+        '<div class="field"><label for="delPw">Sua senha</label><input id="delPw" type="password" autocomplete="current-password"></div>' +
+        '<div class="err" role="alert">' + esc(delState.err || "") + "</div>" +
+        '<div class="inline"><button class="btn solid-danger" type="submit"' + (delState.busy ? " disabled" : "") + ">" + (delState.busy ? "Apagando…" : "Apagar definitivamente") + '</button><button class="btn" type="button" data-action="delCancel">Cancelar</button></div></form>';
+    }
+    if (card.getAttribute("data-h") !== h) { card.innerHTML = h; card.setAttribute("data-h", h); var f = $("delName"); if (f) f.focus(); }
+    el.hidden = false;
+  }
+  function wipeCol(path) {
+    return db.collection(path).limit(300).get().then(function (snap) {
+      if (snap.empty) return;
+      return snap.docs.reduce(function (p, d) { return p.then(function () { return db.doc(path + "/" + d.id).delete(); }); }, Promise.resolve()).then(function () { return wipeCol(path); });
+    });
+  }
+  function wipeDest(id) {
+    var base = baseOf(id);
+    return wipeCol(base + "monitors").then(function () { return wipeCol(base + "log"); }).then(function () { return wipeCol(base + "reports"); })
+      .then(function () { return db.doc(base + "config/main").delete(); }).then(function () { return db.doc(base + "config/lock").delete(); })
+      .then(function () { return db.doc("destinos/" + id).delete(); });
+  }
+
+  /* ================= Contadores, avisos e relógio ================= */
+  function renderCounts() {
+    var now = Date.now(), c = { ok: 0, warn: 0, crit: 0, idle: 0 }, galera = 0, acomp = 0, warnNames = [], critNames = [];
+    sortedMonitors().forEach(function (m) {
+      var s = statusOf(m, now);
+      if (s === "idle") { var tp = typeOf(m); if (tp === "galera") galera++; else if (tp === "acompanhante") acomp++; else c.idle++; return; }
+      c[s]++;
+      var st = stationById(m.loc), label = esc(m.name) + " (" + esc(st.name) + ", " + Math.floor((now - m.since) / MIN) + " min)";
+      if (s === "warn") warnNames.push(label); else if (s === "crit") critNames.push(label);
+    });
+    var html = '<span class="chip ok"><span class="dot"></span><b>' + c.ok + "</b> no tempo</span>" +
+      '<span class="chip warn"><span class="dot"></span><b>' + c.warn + "</b> precisam rodar</span>" +
+      '<span class="chip crit"><span class="dot"></span><b>' + c.crit + "</b> atrasados</span>" +
+      '<span class="chip idle"><span class="dot"></span><b>' + c.idle + "</b> sem escala</span>" +
+      '<span class="chip idle"><span class="dot"></span><b>' + acomp + "</b> acompanhantes livres</span>" +
+      '<span class="chip idle"><span class="dot"></span><b>' + galera + "</b> galera livre</span>";
+    var cn = $("counts"); if (cn.getAttribute("data-h") !== html) { cn.innerHTML = html; cn.setAttribute("data-h", html); }
+    var b = $("banner"), bh = "";
+    if (critNames.length) {
+      bh = "<strong>Atrasados:</strong> " + critNames.join("; ") + ".";
+      if (warnNames.length) bh += " <strong>Precisam rodar:</strong> " + warnNames.join("; ") + ".";
+      b.className = "banner";
+    } else if (warnNames.length) { bh = "<strong>Precisam rodar ou voltar:</strong> " + warnNames.join("; ") + "."; b.className = "banner warn"; }
+    if (b.getAttribute("data-h") !== bh) { b.innerHTML = bh; b.setAttribute("data-h", bh); }
+    b.hidden = !bh;
+    var h = new Date().getHours(), rb = $("restBanner");
+    rb.hidden = !(h >= 2 && h < 7);
+    if (!rb.hidden) rb.innerHTML = "<strong>Descanso da equipe.</strong> Todos saíram das escalas às 02:00. O novo ciclo começa às 07:00.";
+  }
+  function renderAll() {
+    CS = lastBoundary(7);
+    renderBoards(); renderChecklist(); renderGalera();
+    if (!(editing && editing.t === "m")) renderRoster();
+    if (!(editing && editing.t === "s")) renderStationList();
+    renderAccount(); renderCounts();
+    if (currentTab === "painel") renderPainel();
+  }
+  var tickN = 0;
+  function tick() {
+    var now = Date.now(), d = new Date(now); CS = lastBoundary(7); tickN++;
+    $("clock").textContent = p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+    Array.prototype.forEach.call(document.querySelectorAll("[data-card]"), function (el) {
+      var m = monitors[el.getAttribute("data-mid")]; if (!m) return;
+      var st = stationById(m.loc || "livre"); if (st.kind === "free") return;
+      var s = statusFor(st, m.since, now);
+      var t = el.querySelector("[data-timer]"); if (t) t.textContent = fmtElapsed(now - m.since);
+      var target = el.classList.contains("mcard") ? el : el.querySelector("[data-whereinfo]");
+      if (target && !target.classList.contains("s-" + s)) {
+        target.classList.remove("s-ok", "s-warn", "s-crit", "s-idle"); target.classList.add("s-" + s);
+        var pill = el.querySelector("[data-pill] span"); if (pill) pill.textContent = pillText(s, st);
+      }
+    });
+    renderCounts();
+    if (currentTab === "painel" && tickN % 10 === 0 && !(prof && prof.tab === "hist")) renderPainel();
+  }
+
+  var TABS_SET = TABS;
+  function showTab(name) {
+    if (TABS_SET.indexOf(name) < 0) name = "escalas";
+    currentTab = name;
+    TABS_SET.forEach(function (n) {
+      $("panel-" + n).hidden = n !== name;
+      $("tab-" + n).setAttribute("aria-selected", n === name ? "true" : "false");
+    });
+    if (name === "painel") renderPainel();
+    if (location.hash !== "#" + name) { try { history.replaceState(null, "", "#" + name); } catch (e) {} }
+  }
+  window.addEventListener("hashchange", function () { showTab(location.hash.slice(1)); });
+
+  var THR = [["warnMin", "warn", 50], ["critMin", "crit", 60], ["nwarnMin", "nwarn", 60], ["ncritMin", "ncrit", 75], ["mwarnMin", "mwarn", 50], ["mcritMin", "mcrit", 60]];
+  function syncCfgInputs() { THR.forEach(function (t) { if (document.activeElement !== $(t[0])) $(t[0]).value = mins(t[1], t[2]); }); }
+
+  /* ================= Eventos ================= */
+  var armed = {};
+  function arm(btn, key, text) {
+    if (armed[key]) { clearTimeout(armed[key].t); delete armed[key]; return true; }
+    var orig = btn.textContent; btn.textContent = text; btn.classList.add("armed");
+    armed[key] = { t: setTimeout(function () { btn.textContent = orig; btn.classList.remove("armed"); delete armed[key]; }, 4000) };
+    return false;
+  }
+  function needStore() { if (!store) { toast("Abra um destino primeiro."); return false; } return true; }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-tab],[data-filter],[data-action],[data-pview],[data-day]");
+    if (!t) return;
+    if (t.hasAttribute("data-tab")) { showTab(t.getAttribute("data-tab")); window.scrollTo(0, 0); return; }
+    if (t.hasAttribute("data-pview")) { pv = t.getAttribute("data-pview"); if (pv !== "perfis") prof = null; renderPainel(); return; }
+    if (t.hasAttribute("data-day")) { var k = t.getAttribute("data-day"); selDay = k === todayKey() ? null : k; renderPainel(); return; }
+    if (t.hasAttribute("data-filter")) { var f = t.getAttribute("data-filter"); filter = (filter === f ? "all" : f); renderChecklist(); return; }
+    var a = t.getAttribute("data-action"), id = t.getAttribute("data-id");
+    /* sessão e destinos */
+    if (a === "logout") { logout(); return; }
+    if (a === "pickDest") { pickerOpen = true; $("authCard").setAttribute("data-h", ""); renderAuth(); return; }
+    if (a === "closePicker") { pickerOpen = false; renderAuth(); return; }
+    if (a === "openDest") { openDest(id); return; }
+    if (a === "delDest") { delState = { id: id, step: 1, checked: false }; $("modalCard").setAttribute("data-h", ""); renderModal(); return; }
+    if (a === "delCancel") { delState = null; renderModal(); return; }
+    if (a === "delContinue") { if (delState && delState.checked) { delState.step = 2; delState.err = ""; renderModal(); } return; }
+    if (!needStore() && ["gotoRoster", "editMonitor", "editStation", "editCancel", "editDest", "editUser", "removeUser", "toggle", "dayPrev", "dayNext", "dayToday", "calPrev", "calNext", "verGraficos", "openProf", "closeProf", "profTab"].indexOf(a) < 0) return;
+    if (a === "toggle") { openSet[id] = !openSet[id]; renderBoards(); renderGalera(); return; }
+    if (a === "dayPrev") { shiftDay(-1); renderPainel(); return; }
+    if (a === "dayNext") { shiftDay(1); renderPainel(); return; }
+    if (a === "dayToday") { selDay = null; calM = null; renderPainel(); return; }
+    if (a === "calPrev") { calM.m--; if (calM.m < 0) { calM.m = 11; calM.y--; } renderPainel(); return; }
+    if (a === "calNext") { calM.m++; if (calM.m > 11) { calM.m = 0; calM.y++; } renderPainel(); return; }
+    if (a === "verGraficos") { pv = "graficos"; renderPainel(); return; }
+    if (a === "openProf") { pv = "perfis"; prof = { id: id, tab: t.getAttribute("data-tab2") }; renderPainel(); window.scrollTo(0, 0); return; }
+    if (a === "closeProf") { prof = null; renderPainel(); return; }
+    if (a === "profTab") { prof.tab = t.getAttribute("data-tab2"); renderPainel(); return; }
+    if (a === "gotoRoster") showTab("monitores");
+    else if (a === "toggleMeal") toggleMeal(id, t.getAttribute("data-key"));
+    else if (a === "toggleBath") toggleBath(id);
+    else if (a === "restart") {
+      var m = monitors[id], now = Date.now(), patch = { since: now }, sp = stintPatch(m, now); if (sp) patch.stay = sp.stay;
+      run(Promise.all([store.write(id, patch), logFor(Object.assign({ id: id }, m), "zerou o tempo em " + stationById(m.loc).name)]));
+    }
+    else if (a === "back") moveMonitor(id, "livre");
+    else if (a === "editMonitor") { editing = { t: "m", id: id }; renderRoster(); var ni = $("editName"); if (ni) { ni.focus(); ni.select(); } }
+    else if (a === "editStation") { editing = { t: "s", id: id }; renderStationList(); var si = $("editStName"); if (si) { si.focus(); si.select(); } }
+    else if (a === "editDest") { editing = { t: "d", id: id }; renderEditD(); }
+    else if (a === "editUser") { editing = { t: "u", id: id }; renderEditU(); }
+    else if (a === "editCancel") { editing = null; renderRoster(); renderStationList(); renderAccount(); }
+    else if (a === "removeMonitor") { if (arm(t, "m" + id, "Confirmar")) run(store.remove(id)); }
+    else if (a === "removeUser") {
+      if (id === (session && session.uid)) { toast("Você não pode remover o próprio usuário."); return; }
+      var admins = sortedUsers().filter(function (u) { return u.admin; });
+      if (users[id] && users[id].admin && admins.length <= 1) { toast("Mantenha pelo menos um administrador."); return; }
+      if (arm(t, "u" + id, "Confirmar")) run(db.doc("users/" + id).delete());
+    }
+    else if (a === "removeStation") {
+      if (arm(t, "s" + id, "Confirmar")) {
+        Object.keys(monitors).forEach(function (mid) { if (monitors[mid].loc === id) run(store.write(mid, { loc: "livre", since: Date.now(), extra: false })); });
+        run(store.saveCfg({ stver: STVER, stations: stations().filter(function (s) { return s.id !== id; }) }));
+      }
+    }
+    else if (a === "resetShift") {
+      if (arm(t, "reset", "Confirmar: limpar todos")) {
+        Object.keys(monitors).reduce(function (p, mid) {
+          var mm = {}, tt = {};
+          Object.keys(mapOf(monitors[mid], "meals")).forEach(function (k) { mm[k] = null; });
+          Object.keys(mapOf(monitors[mid], "took")).forEach(function (k) { tt[k] = null; });
+          return p.then(function () { return store.write(mid, { meals: mm, took: tt, bath: false, bathAt: null }); });
+        }, Promise.resolve()).then(function () { return store.log({ at: Date.now(), mid: "", name: "Limpeza manual", text: "refeições e banho de todos foram limpos" }); })
+          .then(function () { saved(); toast("Refeições e banho limpos."); }).catch(fail);
+      }
+    }
+    else if (a === "examples") {
+      var now2 = Date.now();
+      var ex = [
+        ["Exemplo Ana", "piscina", 12, "monitor"], ["Exemplo Bruno", "recreacao", 53, "monitor"], ["Exemplo Carla", "playground", 68, "monitor"],
+        ["Exemplo Diego", "restaurante", 31, "monitor"], ["Exemplo Elisa", "jantar", 55, "monitor"], ["Exemplo Fábio", "livre", 0, "monitor"],
+        ["Exemplo Gabi", "livre", 0, "galera"], ["Exemplo Hugo", "show", 20, "galera"], ["Exemplo Iara", "livre", 0, "acompanhante"], ["Exemplo João", "recreacao", 10, "acompanhante"]
+      ];
+      ex.reduce(function (p, r) {
+        return p.then(function () {
+          var meals = {}; if (r[1] === "jantar") meals.jantar = now2 - r[2] * MIN;
+          var took = r[0] === "Exemplo Fábio" ? { almoco: { ms: 38 * MIN, at: now2 - 90 * MIN } } : r[0] === "Exemplo Diego" ? { banho: { ms: 62 * MIN, at: now2 - 150 * MIN } } : {};
+          var stay = r[0] === "Exemplo Ana" ? { recepcao: { ms: 95 * MIN, at: now2 - 100 * MIN }, piscina: { ms: 40 * MIN, at: now2 - 200 * MIN } } : r[0] === "Exemplo Fábio" ? { restaurante: { ms: 70 * MIN, at: now2 - 60 * MIN } } : {};
+          return store.write(rid("m"), { name: r[0], loc: r[1], since: now2 - r[2] * MIN, extra: false, type: r[3], meals: meals, took: took, stay: stay, bath: false, bathAt: null, example: true });
+        });
+      }, Promise.resolve()).then(saved).catch(fail);
+    }
+    else if (a === "removeExamples") { Object.keys(monitors).forEach(function (mid) { if (monitors[mid].example) run(store.remove(mid)); }); }
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (t.id === "delCheck" && delState) { delState.checked = t.checked; var b = $("delContinue"); if (b) b.disabled = !t.checked; return; }
+    if (t.matches && t.matches("select[data-add]")) {
+      var mid = t.value, st = t.getAttribute("data-add"), mode = t.getAttribute("data-mode");
+      t.blur();
+      if (mid) moveMonitor(mid, st, mode); else renderBoards();
+    }
+    if (t.classList && t.classList.contains("thrin") && store) {
+      var patch = {};
+      for (var i = 0; i < THR.length; i += 2) {
+        var w = Math.max(1, Math.min(600, parseInt($(THR[i][0]).value, 10) || THR[i][2]));
+        var c = Math.max(w, Math.min(600, parseInt($(THR[i + 1][0]).value, 10) || THR[i + 1][2]));
+        $(THR[i][0]).value = w; $(THR[i + 1][0]).value = c;
+        patch[THR[i][1]] = w; patch[THR[i + 1][1]] = c;
+      }
+      run(store.saveCfg(patch));
+    }
+  });
+
+  function addNames(names, type) {
+    if (!needStore()) return Promise.resolve();
+    return names.reduce(function (p, n) {
+      return p.then(function () { return store.write(rid("m"), { name: n, loc: "livre", since: Date.now(), extra: false, type: type, meals: {}, took: {}, stay: {}, bath: false, bathAt: null }); });
+    }, Promise.resolve()).then(function () { saved(); toast(names.length > 1 ? names.length + " nomes adicionados." : "Nome adicionado."); }).catch(fail);
+  }
+
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    var auth = f.closest ? f.closest("[data-authform]") : null;
+    if (auth) { e.preventDefault(); handleAuth(auth.getAttribute("data-authform")); return; }
+    if (f.closest && f.closest("[data-delform]")) { e.preventDefault(); handleDelete(); return; }
+    var ef = f.closest ? f.closest("[data-editform]") : null;
+    if (!ef) return;
+    e.preventDefault();
+    var id = ef.getAttribute("data-id"), kind = ef.getAttribute("data-editform");
+    if (kind === "m") {
+      var m = monitors[id], name = $("editName").value.trim();
+      if (!m) { editing = null; renderRoster(); return; }
+      if (!name) { toast("Digite o nome."); return; }
+      var ops = [store.write(id, { name: name, type: $("editType").value })];
+      if (name !== m.name) ops.push(logFor(Object.assign({ id: id }, m), 'foi renomeado de "' + m.name + '" para "' + name + '"'));
+      editing = null; renderRoster(); run(Promise.all(ops));
+    } else if (kind === "s") {
+      var nm = $("editStName").value.trim(), k = $("editStKind").value;
+      if (!nm) { toast("Digite o nome da escala."); return; }
+      var next = stations().map(function (s) {
+        if (s.id !== id) return s;
+        var o = { id: s.id, name: nm, kind: k === "night" ? "post" : k }; if (k === "night") o.night = true; return o;
+      });
+      editing = null; renderStationList(); run(store.saveCfg({ stver: STVER, stations: next }));
+    } else if (kind === "d") {
+      var dn = $("editDName").value.trim();
+      if (!dn) { toast("Digite o nome do destino."); return; }
+      editing = null; run(db.doc("destinos/" + id).update({ name: dn }));
+    } else if (kind === "u") {
+      var un = $("editUName").value.trim(), pw = $("editUPw").value, adm = $("editUAdmin").checked, dst = readDests($("editUDests"));
+      var u = users[id]; if (!u) { editing = null; renderAccount(); return; }
+      if (!un) { toast("Digite o nome."); return; }
+      if (Object.keys(users).some(function (oid) { return oid !== id && String(users[oid].nameKey) === un.toLowerCase(); })) { toast("Já existe um usuário com esse nome."); return; }
+      if (!adm && u.admin && sortedUsers().filter(function (x) { return x.admin; }).length <= 1) { toast("Mantenha pelo menos um administrador."); return; }
+      if (pw && pw.length < 4) { toast("A senha precisa de pelo menos 4 caracteres."); return; }
+      var base = { name: un, nameKey: un.toLowerCase(), admin: adm, dest: dst };
+      var p = pw ? makeCred(pw).then(function (c) { return Object.assign(base, c); }) : Promise.resolve(base);
+      editing = null;
+      run(p.then(function (patch) { return db.doc("users/" + id).update(patch); }));
+    }
+  });
+
+  function handleAuth(kind) {
+    authErr = "";
+    if (kind === "setup") {
+      var n = $("aName").value.trim(), p1 = $("aPw").value, p2v = $("aPw2").value;
+      if (!n) { authErr = "Digite o nome."; renderAuth(); return; }
+      if (p1.length < 4) { authErr = "A senha precisa de pelo menos 4 caracteres."; $("authCard").setAttribute("data-h", ""); renderAuth(); return; }
+      if (p1 !== p2v) { authErr = "As senhas não são iguais."; $("authCard").setAttribute("data-h", ""); renderAuth(); return; }
+      makeCred(p1).then(function (c) {
+        var uid = rid("u");
+        var ops = [db.doc("users/" + uid).set(Object.assign({ name: n, nameKey: n.toLowerCase(), admin: true, dest: ["all"] }, c))];
+        if (!Object.keys(destinos).length) ops.push(db.doc("destinos/principal").set({ name: "Principal", createdAt: Date.now() }));
+        return Promise.all(ops).then(function () { session = { uid: uid, dest: null }; saveSession(); });
+      }).catch(function () { authErr = "Não foi possível criar o acesso. Tente de novo."; $("authCard").setAttribute("data-h", ""); renderAuth(); });
+    } else if (kind === "login") {
+      var uid2 = $("aUser").value, pw = $("aPw").value, u = users[uid2];
+      if (!u) return;
+      checkPw(u, pw).then(function (ok) {
+        if (!ok) { authErr = "Senha incorreta."; $("authCard").setAttribute("data-h", ""); renderAuth(); var i = $("aPw"); if (i) i.focus(); return; }
+        session = { uid: uid2, dest: null }; saveSession(); renderHeader();
+        var list = accessibleDests(), pref = lastDest(uid2);
+        if (list.length === 1) openDest(list[0]); else { $("authCard").setAttribute("data-h", ""); renderAuth(); }
+        void pref;
+      });
+    } else if (kind === "newdest") {
+      var dn = $("aDest").value.trim(); if (!dn) return;
+      db.doc("destinos/" + rid("d")).set({ name: dn, createdAt: Date.now() }).catch(fail);
+    }
+  }
+  function handleDelete() {
+    if (!delState || delState.busy) return;
+    var d = destinos[delState.id], u = me();
+    if (!d || !u) return;
+    var typed = $("delName").value.trim(), pw = $("delPw").value;
+    if (typed !== d.name) { delState.err = "O nome digitado não confere."; $("modalCard").setAttribute("data-h", ""); renderModal(); return; }
+    if (Object.keys(destinos).length <= 1) { delState.err = "Mantenha pelo menos um destino."; $("modalCard").setAttribute("data-h", ""); renderModal(); return; }
+    delState.busy = true; renderModal();
+    checkPw(u, pw).then(function (ok) {
+      if (!ok) { delState.busy = false; delState.err = "Senha incorreta."; $("modalCard").setAttribute("data-h", ""); renderModal(); return; }
+      var id = delState.id, wasOpen = session && session.dest === id;
+      return wipeDest(id).then(function () {
+        delState = null; renderModal(); toast("Destino apagado.");
+        if (wasOpen) { closeStore(); session.dest = null; saveSession(); renderHeader(); renderAuth(); }
+      });
+    }).catch(function () { if (delState) { delState.busy = false; delState.err = "Não foi possível apagar. Tente de novo."; $("modalCard").setAttribute("data-h", ""); renderModal(); } });
+  }
+
+  $("addMonitors").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var names = $("newNames").value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!names.length) { toast("Digite pelo menos um nome."); return; }
+    $("newNames").value = ""; addNames(names, $("newType").value);
+  });
+  $("addAcomp").addEventListener("submit", function (e) {
+    e.preventDefault(); var n = $("acompName").value.trim(); if (!n) { toast("Digite o nome."); return; }
+    $("acompName").value = ""; addNames([n], "acompanhante");
+  });
+  $("addGalera").addEventListener("submit", function (e) {
+    e.preventDefault(); var n = $("galeraName").value.trim(); if (!n) { toast("Digite o nome."); return; }
+    $("galeraName").value = ""; addNames([n], "galera");
+  });
+  $("addStation").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!needStore()) return;
+    var name = $("stName").value.trim(); if (!name) { toast("Digite o nome da escala."); return; }
+    $("stName").value = "";
+    var k = $("stKind").value, st = { id: rid("e"), name: name, kind: k === "night" ? "post" : k }; if (k === "night") st.night = true;
+    run(store.saveCfg({ stver: STVER, stations: stations().concat([st]) }));
+  });
+  $("addDest").addEventListener("submit", function (e) {
+    e.preventDefault(); var n = $("destNew").value.trim(); if (!n) { toast("Digite o nome do destino."); return; }
+    $("destNew").value = ""; run(db.doc("destinos/" + rid("d")).set({ name: n, createdAt: Date.now() }));
+  });
+  $("addUser").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var n = $("uName").value.trim(), pw = $("uPw").value, adm = $("uAdmin").checked, dst = readDests($("uDests"));
+    if (!n) { toast("Digite o nome do usuário."); return; }
+    if (pw.length < 4) { toast("A senha precisa de pelo menos 4 caracteres."); return; }
+    if (Object.keys(users).some(function (id) { return String(users[id].nameKey) === n.toLowerCase(); })) { toast("Já existe um usuário com esse nome."); return; }
+    $("uName").value = ""; $("uPw").value = ""; $("uAdmin").checked = false;
+    run(makeCred(pw).then(function (c) { return db.doc("users/" + rid("u")).set(Object.assign({ name: n, nameKey: n.toLowerCase(), admin: adm, dest: adm ? ["all"] : dst }, c)); }));
+  });
+  $("pwForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = $("newPw").value, u = me(); if (!u) return;
+    if (pw.length < 4) { toast("A senha precisa de pelo menos 4 caracteres."); return; }
+    $("newPw").value = "";
+    run(makeCred(pw).then(function (c) { return db.doc("users/" + session.uid).update(c); }).then(function () { toast("Senha trocada."); }));
+  });
+
+
+  /* ================= Firebase (Firestore) ================= */
+  var FIREBASE_CONFIG = window.MONITORIA_FIREBASE_CONFIG || null;
+  function makeFirestoreDb(fs) {
+    function docRef(path) {
+      var r = fs.doc(path);
+      return {
+        id: r.id, path: path,
+        get: function () { return r.get(); },
+        set: function (d) { return r.set(d); },
+        update: function (d) { return r.set(d, { merge: true }); },
+        delete: function () { return r.delete(); },
+        onSnapshot: function (a, b) { return r.onSnapshot(a, b || function () {}); },
+        acquire: function (o) {
+          var now = Date.now();
+          return fs.runTransaction(function (tx) {
+            return tx.get(r).then(function (s) {
+              var v = s.exists ? s.data() : null;
+              if (v && v.until > now && v.holder !== o.holder) return { acquired: false };
+              tx.set(r, { holder: o.holder, until: now + (o.ttlMs || 30000) });
+              return { acquired: true };
+            });
+          }).catch(function () { return { acquired: false }; });
+        }
+      };
+    }
+    function colRef(path) { var c = fs.collection(path); c.doc = function (id) { return docRef(path + "/" + id); }; return c; }
+    return { doc: docRef, collection: colRef };
+  }
+  function initFirebase() {
+    if (!window.firebase || !FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey || /COLE/.test(FIREBASE_CONFIG.apiKey)) return Promise.resolve(null);
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      return firebase.auth().signInAnonymously().then(function () { return makeFirestoreDb(firebase.firestore()); }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  /* ================= Início ================= */
+  function dateLine() { $("dateline").textContent = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }); }
+  showTab(location.hash.slice(1) || "escalas");
+  dateLine(); renderHeader(); renderAll(); tick(); renderAuth();
+  setInterval(tick, 1000);
+  setInterval(dateLine, 600000);
+  setInterval(checkCycle, 20000);
+
+  var usePromise = initFirebase();
+  Promise.resolve(usePromise).catch(function () { return null; }).then(function (real) {
+    dbReal = !!real;
+    db = real || makeLocalDb();
+    if (!dbReal) $("syncState").textContent = "Salvo apenas neste navegador (Firebase não configurado)";
+    session = loadSession();
+    startMeta();
+    setTimeout(checkCycle, 3000);
+  });
+})();
+</script>
+</body></html>
